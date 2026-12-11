@@ -1063,7 +1063,7 @@ def test_merged_spans_cover_whole_blocks_without_overlaps():
         for (a1, n1), (a2, _) in zip(ordered, ordered[1:]):
             assert a1 + n1 <= a2, (dt, a1, a2)
         for address, length in spans:
-            assert length <= 48, (dt, address)
+            assert length <= 42, (dt, address)  # the Easynet V1 rejects 48
             end = address + length
             parts = [r for r in REQUESTS[dt] + OPTIONAL_REQUESTS[dt]
                      if address <= r["address"] and r["address"] + r["length"] <= end]
@@ -1089,9 +1089,9 @@ async def test_a_poll_makes_17_requests():
 
 
 @pytest.mark.asyncio
-async def test_every_entity_but_the_clock_is_read_every_poll():
+async def test_every_entity_but_clock_and_compressor_limits_is_read_every_poll():
     """#31: controls and live values every poll; linked entities in the same queue. With the merged reads
-    every entity is read every poll except the device clock (the only slow block left)."""
+    every entity is read every poll except the device clock and the compressor limits per service (settings)."""
     api = FakeApi(registers=regs())
     api.slow_every = 100
     await api.get()
@@ -1107,7 +1107,11 @@ async def test_every_entity_but_the_clock_is_read_every_poll():
     clock = {key for key, d in MAPPING.items()
              if any(dt == DataTypes.Register and set(a) & set(range(5093, 5098)) for dt, a in addresses_of(d))}
     assert "device_clock" in clock and "energy_heating_month" in clock  # month/year of the energy counters
-    assert slow == clock
+    # compressor capacity limits per service (R74-81): settings, outside every span (34-81 is too long, -5)
+    limits = {key for key, d in MAPPING.items()
+              if any(dt == DataTypes.Register and set(a) <= set(range(74, 82)) for dt, a in addresses_of(d))}
+    assert limits and all(MAPPING[key].get("writable") for key in limits)
+    assert slow == clock | limits
 
 
 @pytest.mark.asyncio

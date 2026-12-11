@@ -40,8 +40,9 @@ After installing the integration in HACS
 >   Settings → Entities if you need them.
 > - The device clock (`device_clock`) is now disabled by default: it changes every minute and fills the logbook.
 >   It is disabled once on upgrade; entities you re-enabled after an earlier upgrade stay enabled.
-> - Neighbouring blocks are read together: a poll makes 17 requests instead of 27, and every entity except the
->   device clock (and the month/year the energy sensors take from it) is now read every poll. If your firmware
+> - Neighbouring blocks are read together: a poll makes 17 requests instead of 27, and every entity is now read
+>   every poll except the device clock (and the month/year the energy sensors take from it) and the compressor
+>   capacity limits per service (settings, every ~5 minutes). If your firmware
 >   rejects a merged read, its blocks are read one by one in the same poll and, after three failures in a row,
 >   from then on.
 > - `power_output` ("Useful output power") changed meaning: it was cooling + heating power, now it is the power

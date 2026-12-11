@@ -76,7 +76,7 @@ OPTIONAL_REQUESTS: dict[int, list[dict[str, Any]]] = {
 # part, so settings that share a span with live values are read every poll at no extra cost (#31).
 # If a merged read fails, its parts are read one by one in the same poll (nothing is lost); after
 # MAX_MERGED_FAILURES failures in a row (e.g. older firmware without one of the addresses) the span is split
-# for good, until Home Assistant restarts. Longest span: 48 registers (34-81).
+# for good, until Home Assistant restarts. Longest span: 42 registers (5144-5185); 48 was rejected (-5).
 MERGED_READS: dict[int, list[tuple[int, int]]] = {
     DataTypes.Coil: [
         (1, 42),      # required 1-41 + SG4 cooling curve type (42)
@@ -84,7 +84,8 @@ MERGED_READS: dict[int, list[tuple[int, int]]] = {
         (104, 26),    # night band (104) + required 105-107 + legionella days, curve types (108-125) + season (127-129)
     ],
     DataTypes.Register: [
-        (34, 48),     # curves, DTs, legionella T (34-73, required 59) + power limitation (74-81)
+        (34, 40),     # curves, DTs, legionella T (34-73) around the required 59; 74-81 stays apart: the
+                      # Easynet V1 answered -5 to 34/48 (no gaps), while 42 registers work (5144-5185)
         (93, 33),     # season change-over, condensation T, setpoints in force, SG3/SG4 cooling (93-125)
         (132, 26),    # superheat, valve, BUS setpoints (132-143) + heating/cooling DTs (154-157)
         (175, 19),    # night power limitation, BUS thermostat setpoints and temperatures (175-193)
