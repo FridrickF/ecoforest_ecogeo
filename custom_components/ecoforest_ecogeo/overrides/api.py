@@ -436,7 +436,8 @@ class EcoGeoApi(EcoforestApi):
                     values[dt].update(await self._load_data(address, length, Operations.Get[dt], block))
                     block.ok()
                     self._merged_failures[key] = 0
-                except EcoforestConnectionError:
+                except EcoforestConnectionError as err:
+                    block.failed(err)  # gateway unreachable: counted (not towards a split), then the poll fails
                     raise
                 except EcoforestError as err:
                     block.failed(err)
