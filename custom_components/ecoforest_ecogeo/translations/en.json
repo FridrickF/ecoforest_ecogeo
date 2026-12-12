@@ -343,6 +343,9 @@
       },
       "diag_blocks_unavailable": {
         "name": "Blocks not responding"
+      },
+      "diag_failed_polls": {
+        "name": "Failed polls"
       }
     },
     "number": {
