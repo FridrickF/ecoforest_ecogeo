@@ -7,7 +7,7 @@
    htr_entity: binary_sensor.xxx              (facoltativo: HTR attivo, anche in raffrescamento)
    max_rpm: 9000                              (facoltativo: giri massimi del compressore per l'anello) */
 (() => {
-const VERSION = '0.5.0';
+const VERSION = '0.6.0';
 const K = {
   mode: 'modalita_di_lavoro', season: 'modo_stagionale', alarm: 'stato_allarme',
   pin: 'potenza_elettrica_assorbita', pout: 'potenza_utile_resa', cop: 'cop', eer: 'eer',
@@ -52,7 +52,7 @@ const isoDay = d => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate
 
 const CSS = `
 :host{display:block;max-width:1180px;margin:0 auto;--f:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Inter","Helvetica Neue",Roboto,sans-serif;--g1:#1c1c1e;--g2:#2c2c2e;--g3:#3a3a3c;--g4:#48484a;--mut:#8e8e93;--mut2:#636366}
-ha-card{overflow:hidden;background:#000;color:#f5f5f7;border:none;border-radius:28px;font-family:var(--f);padding:22px;-webkit-font-smoothing:antialiased;letter-spacing:-.1px}
+ha-card{display:block;overflow:hidden;background:#000;color:#f5f5f7;border:none;border-radius:28px;font-family:var(--f);padding:22px;-webkit-font-smoothing:antialiased;letter-spacing:-.1px}
 .hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:18px}
 .hd .t{margin-right:auto}
 .hd h2{margin:0;font-size:28px;font-weight:700;letter-spacing:-.6px;line-height:1.1}
@@ -85,7 +85,7 @@ svg text{font-family:var(--f);fill:#f5f5f7}
 .v{font-size:21px;font-weight:600;letter-spacing:-.4px}
 .vs{font-size:16px;font-weight:600}
 .h{cursor:pointer}
-.pipe{fill:none;stroke-width:6;stroke-linecap:round;stroke-linejoin:round;stroke:var(--g2)}
+.pipe{fill:none;stroke-width:6;stroke-linecap:round;stroke-linejoin:round;stroke:#3f3f43}
 .flow{fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:2 10;opacity:0;transition:opacity .6s}
 .flow.on{opacity:1;animation:dash 1.6s linear infinite}
 .flow.rev.on{animation-direction:reverse}
@@ -119,15 +119,27 @@ svg text{font-family:var(--f);fill:#f5f5f7}
 .tip div i{width:7px;height:7px;border-radius:50%}
 .tip div em{font-style:normal;color:#f5f5f7;margin-left:auto;padding-left:10px;font-variant-numeric:tabular-nums}
 @media (max-width:700px){.q{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:12px}.q div:nth-child(3){padding-left:0;border-left:0}.ch{grid-template-columns:minmax(0,1fr)}.seg div{font-size:12px}.nav{margin-left:0}}
+.mob .seg#seg{grid-template-columns:repeat(2,minmax(0,1fr))}
+.mob .seg#seg div{font-size:14px;padding:10px 6px}
+.mob{padding:16px}
+.mob .hd h2{font-size:24px}
 @media (prefers-reduced-motion:reduce){.flow.on,.rot.on{animation:none}}
 `;
 
+const coil = (x, w, y0, y1) => {
+  const l = x + 11, r = x + w - 11, h = y1 - y0, zones = [[0, .3], [.42, .8], [.9, 1]];
+  let g = `<g fill="none" stroke="rgba(255,255,255,.5)" stroke-width="1.5" stroke-linecap="round">`;
+  for (const [a, b] of zones) for (let yy = y0 + a * h; yy <= y0 + b * h + .1; yy += 6) g += `<rect x="${l}" y="${yy - 1.6}" width="${r - l}" height="3.2" rx="1.6"/>`;
+  g += `<path d="M${l} ${y0 + .3 * h}L${r} ${y0 + .36 * h}L${l} ${y0 + .42 * h}M${l} ${y0 + .8 * h}L${r} ${y0 + .85 * h}L${l} ${y0 + .9 * h}"/>`;
+  return g + `<path d="M${x} ${y0}H${l}M${x} ${y1}H${l}" stroke-width="2.5"/></g>`;
+};
+const pill = (cx, cy) => `<rect x="${cx - 31}" y="${cy - 14}" width="62" height="24" rx="12" fill="rgba(28,28,30,.8)"/>`;
 const pump = (x, y, id) => `<g id="${id}"><circle cx="${x}" cy="${y}" r="13" fill="#2c2c2e" stroke="#48484a" stroke-width="1.5"/><path class="pumptri" d="M${x - 5} ${y - 7}L${x + 8} ${y}L${x - 5} ${y + 7}Z" fill="#636366"/></g>`;
 
 const SVG = `
 <svg viewBox="0 0 960 430" role="img" aria-label="Schema della pompa di calore">
 <defs>
- <linearGradient id="ea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a221a"/><stop offset="1" stop-color="#1c1c1e"/></linearGradient>
+ <linearGradient id="ea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a4330"/><stop offset="1" stop-color="#2b2118"/></linearGradient>
  <linearGradient id="hp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3a3c"/><stop offset="1" stop-color="#2c2c2e"/></linearGradient>
  <linearGradient id="gl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".10"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
  <clipPath id="cb"><rect x="742" y="40" width="78" height="150" rx="26"/></clipPath>
@@ -171,16 +183,16 @@ const SVG = `
 <!-- produzione: pompa + valvola 3 vie (accumulo / serpentino ACS) -->
 <path class="pipe" d="M602 120H700"/>
 <path class="pipe" d="M700 120V82H742"/>
-<path class="pipe" d="M700 120V320H742"/>
+<path class="pipe" d="M700 120V270H742"/>
 <path class="pipe" d="M742 150H660V170H602" opacity=".55"/>
-<path class="pipe" d="M742 360H660V170" opacity=".55"/>
+<path class="pipe" d="M742 384H660V170" opacity=".55"/>
 <path class="pipe" d="M602 236H700" opacity=".8"/>
 <path class="flow" id="f_main" stroke="${C.heat}" d="M602 120H700"/>
 <path class="flow" id="f_buf" stroke="${C.heat}" d="M700 120V82H742"/>
-<path class="flow" id="f_dhw" stroke="${C.dhw}" d="M700 120V320H742"/>
-<path class="flow" id="f_htr" stroke="${C.dhw}" d="M602 236H700V320H742"/>
+<path class="flow" id="f_dhw" stroke="${C.dhw}" d="M700 120V270H742"/>
+<path class="flow" id="f_htr" stroke="${C.dhw}" d="M602 236H700V270H742"/>
 <path class="flow" id="f_bufr" stroke="${C.heat}" d="M742 150H660V170H602" opacity=".5"/>
-<path class="flow" id="f_dhwr" stroke="${C.dhw}" d="M742 360H660V170H602" opacity=".5"/>
+<path class="flow" id="f_dhwr" stroke="${C.dhw}" d="M742 384H660V170H602" opacity=".5"/>
 <g class="h" data-k="ppump">${pump(640, 120, 'pp')}<text x="640" y="100" text-anchor="middle" class="l" id="v_ppump">–</text></g>
 <g>
  <circle cx="700" cy="120" r="11" fill="#2c2c2e" stroke="#48484a" stroke-width="1.5"/>
@@ -205,8 +217,8 @@ const SVG = `
  <rect x="742" y="248" width="78" height="150" rx="26" fill="#2c2c2e"/>
  <rect id="dl" x="742" y="248" width="78" height="150" clip-path="url(#cd)" fill="#48484a" opacity=".55" style="transition:fill 1s"/>
  <rect x="742" y="248" width="78" height="150" rx="26" fill="url(#gl)"/>
- <path d="M742 320H804a8 8 0 0 1 0 16H760a6 6 0 0 0 0 12H804a6 6 0 0 1 0 12H742" fill="none" stroke="rgba(255,255,255,.38)" stroke-width="2" stroke-linecap="round"/>
- <text x="781" y="296" text-anchor="middle" class="vs" id="v_dhw">–</text>
+ ${coil(742, 78, 270, 384)}
+ ${pill(781, 322)}<text x="781" y="328" text-anchor="middle" class="vs" id="v_dhw">–</text>
  <text x="781" y="418" text-anchor="middle" class="l" id="v_dhwsp">–</text>
 </g>
 <!-- radiante SG2 -->
@@ -219,6 +231,96 @@ const SVG = `
  <path d="M864 184h72" stroke="#48484a" stroke-width="2" stroke-linecap="round"/>
  <text x="900" y="212" text-anchor="middle" class="l" style="font-size:11.5px" id="v_valve">–</text>
 </g>
+</svg>`;
+
+const SVG_M = `
+<svg viewBox="0 0 400 652" role="img" aria-label="Schema della pompa di calore">
+<defs>
+ <linearGradient id="ea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a4330"/><stop offset="1" stop-color="#2b2118"/></linearGradient>
+ <linearGradient id="hp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3a3c"/><stop offset="1" stop-color="#2c2c2e"/></linearGradient>
+ <linearGradient id="gl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".10"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+ <clipPath id="cb"><rect x="300" y="20" width="70" height="100" rx="22"/></clipPath>
+ <clipPath id="cd"><rect x="300" y="166" width="70" height="120" rx="22"/></clipPath>
+</defs>
+<!-- produzione -->
+<path class="pipe" d="M230 70H276"/>
+<path class="pipe" d="M276 70V48H300"/>
+<path class="pipe" d="M276 70V184H300"/>
+<path class="pipe" d="M300 104H262V124H230" opacity=".55"/>
+<path class="pipe" d="M300 278H262V124" opacity=".55"/>
+<path class="pipe" d="M230 150H276" opacity=".8"/>
+<path class="flow" id="f_main" stroke="${C.heat}" d="M230 70H276"/>
+<path class="flow" id="f_buf" stroke="${C.heat}" d="M276 70V48H300"/>
+<path class="flow" id="f_dhw" stroke="${C.dhw}" d="M276 70V184H300"/>
+<path class="flow" id="f_htr" stroke="${C.dhw}" d="M230 150H276V184H300"/>
+<path class="flow" id="f_bufr" stroke="${C.heat}" d="M300 104H262V124H230" opacity=".5"/>
+<path class="flow" id="f_dhwr" stroke="${C.dhw}" d="M300 278H262V124H230" opacity=".5"/>
+<g class="h" data-k="ppump">${pump(250, 70, 'pp')}<text x="250" y="98" text-anchor="middle" class="l" style="font-size:10.5px" id="v_ppump">–</text></g>
+<g><circle cx="276" cy="70" r="9" fill="#2c2c2e" stroke="#48484a" stroke-width="1.5"/>
+ <path id="v3up" d="M276 70L271 62H281Z" fill="#636366"/><path id="v3dn" d="M276 70L271 78H281Z" fill="#636366"/></g>
+<text x="238" y="144" class="l" style="font-size:10.5px" id="t_htr">HTR</text>
+<!-- radiante (collegato all'accumulo) -->
+<path class="pipe" d="M370 48H390V330"/>
+<path class="flow" id="f_sg2" stroke="${C.heat}" d="M370 48H390V330"/>
+<!-- pompa di calore -->
+<g class="h" data-k="pin">
+ <rect x="20" y="20" width="210" height="282" rx="28" fill="url(#hp)"/>
+ <rect x="20" y="20" width="210" height="282" rx="28" fill="url(#gl)"/>
+ <text x="125" y="46" text-anchor="middle" class="l" style="font-size:12px" id="v_name">ecoGEO</text>
+ <circle cx="125" cy="128" r="58" fill="none" stroke="#3a3a3c" stroke-width="7"/>
+ <circle id="arc" cx="125" cy="128" r="58" fill="none" stroke="${C.green}" stroke-width="7" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100" transform="rotate(135 125 128)" style="transition:stroke-dasharray .8s,stroke .8s"/>
+ <g id="rot" class="rot"><circle cx="125" cy="128" r="47" fill="none" stroke="#48484a" stroke-width="1" stroke-dasharray="1 8"/></g>
+ <text x="125" y="138" text-anchor="middle" style="font-size:38px;font-weight:300;letter-spacing:-1px" id="v_cop">–</text>
+ <text x="125" y="158" text-anchor="middle" class="l" style="font-size:12px" id="v_copl">COP</text>
+ <text x="125" y="208" text-anchor="middle" class="l" style="font-size:11.5px" id="v_rpm">–</text>
+ <text x="38" y="236" class="l" style="font-size:12px">Assorbita</text><text x="38" y="258" class="v" style="font-size:19px" id="v_pin">–</text>
+ <text x="212" y="236" class="l" style="font-size:12px" text-anchor="end">Resa</text><text x="212" y="258" class="v" style="font-size:19px" text-anchor="end" id="v_pout">–</text>
+ <text x="125" y="288" text-anchor="middle" class="l" style="font-size:11px" id="v_prod">–</text>
+</g>
+<!-- accumulo -->
+<g class="h" data-k="bufh" id="g_buf">
+ <rect x="300" y="20" width="70" height="100" rx="22" fill="#2c2c2e"/>
+ <rect id="bl" x="300" y="20" width="70" height="100" clip-path="url(#cb)" fill="#48484a" opacity=".55" style="transition:fill 1s"/>
+ <rect x="300" y="20" width="70" height="100" rx="22" fill="url(#gl)"/>
+ <text x="335" y="76" text-anchor="middle" class="vs" style="font-size:15px" id="v_buf">–</text>
+ <text x="335" y="136" text-anchor="middle" class="l" style="font-size:11px">Accumulo</text>
+ <text x="335" y="150" text-anchor="middle" class="l" style="font-size:10.5px" id="v_bufsp">–</text>
+</g>
+<!-- ACS -->
+<g class="h" data-k="dhw">
+ <rect x="300" y="166" width="70" height="120" rx="22" fill="#2c2c2e"/>
+ <rect id="dl" x="300" y="166" width="70" height="120" clip-path="url(#cd)" fill="#48484a" opacity=".55" style="transition:fill 1s"/>
+ <rect x="300" y="166" width="70" height="120" rx="22" fill="url(#gl)"/>
+ ${coil(300, 70, 184, 278)}
+ ${pill(335, 230)}<text x="335" y="236" text-anchor="middle" class="vs" style="font-size:15px" id="v_dhw">–</text>
+ <text x="335" y="302" text-anchor="middle" class="l" style="font-size:10.5px" id="v_dhwsp">–</text>
+</g>
+<!-- radiante -->
+<g class="h" data-k="sg2">
+ <rect x="110" y="330" width="282" height="74" rx="20" fill="#2c2c2e"/>
+ <text x="128" y="354" class="l" style="font-size:12px">Radiante</text>
+ <text x="128" y="384" class="v" id="v_sg2">–</text>
+ <text x="214" y="360" class="l" style="font-size:11.5px" id="v_sg2sp">–</text>
+ <text x="214" y="382" class="l" style="font-size:11.5px" id="v_valve">–</text>
+ <path id="floor" d="M318 372q7-11 14 0t14 0t14 0t14 0" fill="none" stroke="#48484a" stroke-width="2.5" stroke-linecap="round"/>
+ <path d="M316 386h60" stroke="#48484a" stroke-width="2" stroke-linecap="round"/>
+</g>
+<!-- sonde -->
+<g class="h" data-k="gret">
+ <text x="110" y="436" class="l" style="font-size:12px">Sonde geotermiche</text>
+ <text x="110" y="466" class="v" style="font-size:19px" id="v_gret">–</text><text x="110" y="482" class="l" style="font-size:11px">dal terreno</text>
+ <text x="220" y="466" class="v" style="font-size:19px" id="v_gsup">–</text><text x="220" y="482" class="l" style="font-size:11px">al terreno</text>
+ <text x="110" y="506" class="l" style="font-size:11px" id="v_gmeta">–</text>
+</g>
+<rect x="0" y="540" width="400" height="112" fill="url(#ea)"/>
+<path class="pipe" d="M44 302V548H288V628a14 14 0 0 1-28 0V560"/>
+<path class="pipe" d="M70 302V560H150V628a14 14 0 0 0 28 0V548"/>
+<path class="pipe" d="M150 560H260"/>
+<g id="gflows">
+ <path class="flow" stroke="${C.cool}" d="M70 302V560H260V628a14 14 0 0 0 28 0V548H44V302"/>
+ <path class="flow" stroke="${C.cool}" d="M150 560V628a14 14 0 0 0 28 0V548"/>
+</g>
+<g class="h" data-k="gpump">${pump(70, 420, 'gp')}<text x="88" y="424" class="l" style="font-size:10.5px" id="v_gpump">–</text></g>
 </svg>`;
 
 class EcoforestPdcCard extends HTMLElement {
@@ -249,12 +351,12 @@ class EcoforestPdcCard extends HTMLElement {
       <div class="grp"><h4>Riepilogo annuale</h4><div class="q">
         ${q('s1', 'spfy', 'SPF')}${q('s2', 'ely', 'Energia assorbita')}${q('s3', 'heaty', 'Calore reso')}${q('s4', 'cooly', 'Freddo reso')}</div></div>
       <div class="seg" id="seg">
+        <div data-m="dhw" style="--c:${C.dhw}"><i></i>ACS</div>
         <div data-m="heat" style="--c:${C.heat}"><i></i>Riscaldamento</div>
-        <div data-m="dhw" style="--c:${C.dhw}"><i></i>Acqua calda</div>
         <div data-m="cool" style="--c:${C.blue}"><i></i>Raffrescamento</div>
         <div data-m="off" style="--c:#636366"><i></i><span id="offl">Ferma</span></div></div>
       <div class="alarm" id="alarm" data-k="alarm">La pompa di calore segnala un allarme. Controlla il monitor.</div>
-      <div class="panel">${SVG}</div>
+      <div class="panel" id="panel">${SVG}</div>
       <div class="grp"><h4>Questo mese</h4><div class="q">
         ${q('k1', 'spfm', 'SPF del mese')}${q('k4', 'elm', 'Energia assorbita nel mese')}${q('k3', 'heatm', 'Calore reso nel mese')}${q('k2', 'coolm', 'Freddo reso nel mese')}</div></div>
       <div class="rg"><div class="seg" id="rng">${RANGES.map(([h, l]) => `<div data-h="${h}">${l}</div>`).join('')}</div>
@@ -265,7 +367,6 @@ class EcoforestPdcCard extends HTMLElement {
     </ha-card>`;
     const $ = id => r.getElementById(id);
     $('ttl').textContent = this._c.title; $('sub').textContent = this._c.subtitle;
-    $('v_name').textContent = this._c.subtitle.replace(/^Ecoforest\s+/i, '');
     r.addEventListener('click', e => {
       const el = e.target.closest('[data-k]'); if (!el) return;
       const ev = new Event('hass-more-info', { bubbles: true, composed: true });
@@ -289,7 +390,16 @@ class EcoforestPdcCard extends HTMLElement {
       svg.addEventListener('pointermove', mv); svg.addEventListener('pointerdown', mv);
       svg.addEventListener('pointerleave', () => this._cursor(null));
     }
-    this._r = r; this._built = true;
+    this._r = r; this._built = true; this._mob = false;
+    this._ro = new ResizeObserver(() => this._layout()); this._ro.observe(r.querySelector('ha-card'));
+  }
+
+  _layout() {
+    const card = this._r.querySelector('ha-card'), m = card.clientWidth > 0 && card.clientWidth < 620;
+    card.classList.toggle('mob', m);
+    if (m === this._mob) return;
+    this._mob = m; this._r.getElementById('panel').innerHTML = m ? SVG_M : SVG;
+    if (this._hass) this.hass = this._hass;
   }
 
   _rangeUi() {
@@ -403,6 +513,7 @@ class EcoforestPdcCard extends HTMLElement {
     const htr = running && (mode === 'heating_htr' || (he && he.state === 'on'));
     const hot = cooling ? C.cool : C.heat;
 
+    T('v_name', this._c.subtitle.replace(/^Ecoforest\s+/i, ''));
     T('tout', this._f('tout', 1, '°'));
     T('season', summer ? 'Estate' : winter ? 'Inverno' : 'Mezza stagione');
     const act = { heat, dhw, cool: cooling, off: mode === 'off' || mode === 'starting' };
@@ -416,7 +527,7 @@ class EcoforestPdcCard extends HTMLElement {
     const a = this._n('gret'), b = this._n('gsup');
     T('v_gmeta', (a != null && b != null ? 'Δt ' + num(Math.abs(a - b), 1) + ' K   ·   ' : '') + this._f('gpress', 1, ' bar'));
     const gpv = this._n('gpump') || 0;
-    T('v_gpump', 'captazione ' + num(gpv, 0) + ' %');
+    T('v_gpump', (this._mob ? '' : 'captazione ') + num(gpv, 0) + ' %');
     this._r.querySelectorAll('#gflows path').forEach(p => p.classList.toggle('on', gpv > 0));
     $('gp').querySelector('.pumptri').setAttribute('fill', gpv > 0 ? C.cool : '#636366');
 
@@ -436,7 +547,7 @@ class EcoforestPdcCard extends HTMLElement {
 
     // produzione
     const ppv = this._n('ppump') || 0;
-    T('v_ppump', 'produzione ' + num(ppv, 0) + ' %');
+    T('v_ppump', (this._mob ? '' : 'produzione ') + num(ppv, 0) + ' %');
     $('pp').querySelector('.pumptri').setAttribute('fill', ppv > 0 ? hot : '#636366');
     const toBuf = running && (heat || cooling), toDhw = running && dhw;
     ['f_main', 'f_buf', 'f_bufr'].forEach(i => $(i).setAttribute('stroke', hot));
