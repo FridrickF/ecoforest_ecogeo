@@ -9,7 +9,7 @@
    image: /local/ecogeo.png                   (facoltativo: foto scontornata della pompa, fa da sfondo al riquadro)
    demo: true                                 (facoltativo: tasti per simulare le modalità) */
 (() => {
-const VERSION = '0.13.0';
+const VERSION = '0.14.0';
 const K = {
   mode: 'modalita_di_lavoro', season: 'modo_stagionale', alarm: 'stato_allarme',
   pin: 'potenza_elettrica_assorbita', pout: 'potenza_utile_resa', cop: 'cop', eer: 'eer',
@@ -187,9 +187,9 @@ const SVG = (ph) => `
 <g class="h" data-k="pin">${ph ? `
  <rect x="352" y="16" width="250" height="404" fill="transparent"/>
  ${photoImg(ph, 358, 16, 239, 404)}
- <rect x="429" y="78" width="108" height="320" rx="20" fill="rgba(44,44,46,.78)" stroke="rgba(255,255,255,.08)"/>
- ${ring(483, 128, 36, 5, 29, 26, 'l')}
- ${stack(483, [[190, 'gl', 11, '', 'Compressore'], [207, 'gv', 15, 'v_cmp'], [222, 'gl', 11, 'v_rpmn'], [246, 'gl', 11, '', 'Assorbita'], [263, 'gv', 15, 'v_pin'], [285, 'gl', 11, '', 'Resa'], [302, 'gv', 15, 'v_pout'], [324, 'gl', 11, '', 'Produzione'], [341, 'gv', 15, 'v_pv'], [362, 'gl', 11, '', 'Ritorno'], [379, 'gv', 15, 'v_rv']])}` : `
+ <rect x="388" y="78" width="108" height="320" rx="20" fill="rgba(44,44,46,.55)" stroke="rgba(255,255,255,.1)"/>
+ ${ring(442, 128, 36, 5, 29, 26, 'l')}
+ ${stack(442, [[190, 'gl', 11, '', 'Compressore'], [207, 'gv', 15, 'v_cmp'], [222, 'gl', 11, 'v_rpmn'], [246, 'gl', 11, '', 'Assorbita'], [263, 'gv', 15, 'v_pin'], [285, 'gl', 11, '', 'Resa'], [302, 'gv', 15, 'v_pout'], [324, 'gl', 11, '', 'Produzione'], [341, 'gv', 15, 'v_pv'], [362, 'gl', 11, '', 'Ritorno'], [379, 'gv', 15, 'v_rv']])}` : `
  <rect x="352" y="28" width="250" height="374" rx="30" fill="url(#hp)"/>
  <rect x="352" y="28" width="250" height="374" rx="30" fill="url(#gl)"/>
  <text x="477" y="60" text-anchor="middle" class="l" id="v_name">ecoGEO</text>
@@ -288,9 +288,9 @@ const SVG_M = (ph) => `
 <g class="h" data-k="pin">${ph ? `
  <rect x="20" y="14" width="210" height="300" fill="transparent"/>
  ${photoImg(ph, 36, 14, 178, 300)}
- <rect x="91" y="54" width="76" height="254" rx="16" fill="rgba(44,44,46,.78)" stroke="rgba(255,255,255,.08)"/>
- ${ring(129, 90, 24, 4, 19, 18, 'm')}
- ${stack(129, [[132, 'gl', 9, '', 'Compressore'], [145, 'gv', 12, 'v_cmp'], [157, 'gl', 9, 'v_rpmn'], [178, 'gl', 9, '', 'Assorbita'], [191, 'gv', 12, 'v_pin'], [211, 'gl', 9, '', 'Resa'], [224, 'gv', 12, 'v_pout'], [245, 'gl', 9, '', 'Produzione'], [258, 'gv', 12, 'v_pv'], [279, 'gl', 9, '', 'Ritorno'], [292, 'gv', 12, 'v_rv']])}` : `
+ <rect x="60" y="54" width="76" height="254" rx="16" fill="rgba(44,44,46,.55)" stroke="rgba(255,255,255,.1)"/>
+ ${ring(98, 90, 24, 4, 19, 18, 'm')}
+ ${stack(98, [[132, 'gl', 9, '', 'Compressore'], [145, 'gv', 12, 'v_cmp'], [157, 'gl', 9, 'v_rpmn'], [178, 'gl', 9, '', 'Assorbita'], [191, 'gv', 12, 'v_pin'], [211, 'gl', 9, '', 'Resa'], [224, 'gv', 12, 'v_pout'], [245, 'gl', 9, '', 'Produzione'], [258, 'gv', 12, 'v_pv'], [279, 'gl', 9, '', 'Ritorno'], [292, 'gv', 12, 'v_rv']])}` : `
  <rect x="20" y="20" width="210" height="282" rx="28" fill="url(#hp)"/>
  <rect x="20" y="20" width="210" height="282" rx="28" fill="url(#gl)"/>
  <text x="125" y="46" text-anchor="middle" class="l" style="font-size:12px" id="v_name">ecoGEO</text>
@@ -329,23 +329,22 @@ const SVG_M = (ph) => `
  <path id="floor" d="M280 484q7-11 14 0t14 0t14 0t14 0" fill="none" stroke="#48484a" stroke-width="2.5" stroke-linecap="round"/>
  <path d="M276 500h64" stroke="#48484a" stroke-width="2" stroke-linecap="round"/>
 </g>
-<!-- sonde: tubi a sinistra, valori a destra dei tubi -->
-<g class="h" data-k="gret">
- <text x="110" y="346" class="l" style="font-size:12px">Sonde</text>
- <text x="110" y="378" class="v" style="font-size:19px" id="v_gret">–</text><text x="110" y="394" class="l" style="font-size:11px">dal terreno</text>
- <text x="110" y="426" class="v" style="font-size:19px" id="v_gsup">–</text><text x="110" y="442" class="l" style="font-size:11px">al terreno</text>
- <text x="110" y="470" class="l" style="font-size:11px" id="v_gmeta">–</text>
- <text x="110" y="488" class="l" style="font-size:11px" id="v_gpr">–</text>
-</g>
-<rect x="0" y="540" width="400" height="112" fill="url(#ea)"/>
-<path class="pipe" d="M60 314V562H24V626a12 12 0 0 0 24 0V550"/>
-<path class="pipe" d="M36 314V550H98V626a12 12 0 0 1-24 0V562"/>
-<path class="pipe" d="M24 562H74"/>
+<!-- sonde: ritorno a sinistra, mandata a destra con la pompa subito sotto la PDC, valori sotto -->
+<rect x="0" y="520" width="400" height="132" fill="url(#ea)"/>
+<path class="pipe" d="M66 314V528H150V632a11 11 0 0 0 22 0V548H40V314"/>
+<path class="pipe" d="M90 528V632a11 11 0 0 0 22 0V548"/>
 <g id="gflows">
- <path class="flow" d="M60 314V562H74V626a12 12 0 0 0 24 0V550H36V314"/>
- <path class="flow" d="M60 562H24V626a12 12 0 0 0 24 0V550"/>
+ <path class="flow" d="M66 314V528H150V632a11 11 0 0 0 22 0V548H40V314"/>
+ <path class="flow" d="M90 528V632a11 11 0 0 0 22 0V548"/>
 </g>
-<g class="h" data-k="gpump">${pump(60, 516, 'gp', 90)}<text x="78" y="514" class="l" style="font-size:10.5px">Captazione</text><text x="78" y="528" class="vm" style="font-size:11.5px" id="v_gpump">–</text></g>
+<g class="h" data-k="gpump">${pump(66, 344, 'gp', 90)}<text x="86" y="341" class="l" style="font-size:10.5px">Captazione</text><text x="86" y="355" class="vm" style="font-size:11.5px" id="v_gpump">–</text></g>
+<g class="h" data-k="gret">
+ <text x="86" y="390" class="l" style="font-size:12px">Sonde</text>
+ <text x="86" y="418" class="v" style="font-size:19px" id="v_gret">–</text><text x="86" y="433" class="l" style="font-size:11px">dal terreno</text>
+ <text x="160" y="418" class="v" style="font-size:19px" id="v_gsup">–</text><text x="160" y="433" class="l" style="font-size:11px">al terreno</text>
+ <text x="86" y="462" class="l" style="font-size:11px" id="v_gmeta">–</text>
+ <text x="86" y="479" class="l" style="font-size:11px" id="v_gpr">–</text>
+</g>
 </svg>`;
 
 // simulated states for the test buttons (config: demo: true); temperatures and powers are typical values
@@ -634,10 +633,10 @@ class EcoforestPdcCard extends HTMLElement {
     // accumulo
     const bk = summer ? 'bufc' : 'bufh', bsk = summer ? 'bufspc' : 'bufsph';
     $('g_buf').dataset.k = bk;
-    T('v_buf', this._f(bk, 1, '°')); $('v_buf').style.fill = ink(tcol(this._n(bk))); T('v_bufsp', 'Setpoint ' + this._f(bsk, 1, '°'));
+    T('v_buf', this._f(bk, 1, '°'));  T('v_bufsp', 'Setpoint ' + this._f(bsk, 1, '°'));
     $('bl').setAttribute('fill', tcol(this._n(bk)));
     // ACS
-    T('v_dhw', this._f('dhw', 1, '°')); $('v_dhw').style.fill = ink(tcol(this._n('dhw'))); T('v_dhwsp', 'Setpoint ' + this._f('dhwsp', 1, '°'));
+    T('v_dhw', this._f('dhw', 1, '°'));  T('v_dhwsp', 'Setpoint ' + this._f('dhwsp', 1, '°'));
     $('dl').setAttribute('fill', tcol(this._n('dhw')));
     // SG2
     const valve = this._n('valve') || 0;
