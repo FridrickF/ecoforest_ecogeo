@@ -1,0 +1,482 @@
+/* Ecoforest ecoGEO – card per Home Assistant
+   type: custom:ecoforest-pdc-card
+   prefix: sensor.c_t_ecoforest_ecogeo_1_9_   (facoltativo)
+   title: Pompa di calore                     (facoltativo)
+   subtitle: Ecoforest ecoGEO 1-9 HTR         (facoltativo)
+   hours: 24                                  (facoltativo, periodo iniziale dei grafici: 6, 24, 72, 168)
+   htr_entity: binary_sensor.xxx              (facoltativo: HTR attivo, anche in raffrescamento)
+   max_rpm: 9000                              (facoltativo: giri massimi del compressore per l'anello) */
+(() => {
+const VERSION = '0.5.0';
+const K = {
+  mode: 'modalita_di_lavoro', season: 'modo_stagionale', alarm: 'stato_allarme',
+  pin: 'potenza_elettrica_assorbita', pout: 'potenza_utile_resa', cop: 'cop', eer: 'eer',
+  rpm: 'giri_compressore_rpm', tout: 'temperatura_esterna',
+  gsup: 'temperatura_mandata_sonde', gret: 'temperatura_ritorno_sonde',
+  gpress: 'pressione_circuito_sonde', gpump: 'pompa_captazione',
+  bufh: 'temperatura_accumulo_tecnico_sonda_riscaldamento', bufc: 'temperatura_accumulo_tecnico_sonda_raffrescamento',
+  bufsph: 'setpoint_accumulo_riscaldamento', bufspc: 'setpoint_accumulo_tecnico_raffrescamento',
+  prod: 'temperatura_di_produzione_dg1_in_riscaldamento', pret: 'temperatura_ritorno_produzione',
+  ppump: 'pompa_produzione', ppress: 'pressione_circuito_produzione',
+  sg2: 'temperatura_di_mandata_sg2', sg2sph: 'setpoint_riscaldamento_sg2', sg2spc: 'setpoint_raffrescamento_sg2',
+  valve: 'regolazione_sg2', dhw: 'temperatura_acs', dhwsp: 'setpoint_acs_in_vigore_fascia_oraria',
+  spfm: 'spf_mensile', spfy: 'spf_annuale', heatm: 'energia_di_riscaldamento_mensile',
+  coolm: 'energia_di_raffreddamento_mensile', elm: 'consumo_elettrico_mensile',
+  heaty: 'energia_di_riscaldamento_annuale', cooly: 'energia_di_raffreddamento_annuale', ely: 'consumo_elettrico_annuale'
+};
+const C = { red: '#ff453a', blue: '#0a84ff', heat: '#ff9f0a', dhw: '#ff6b5e', cool: '#64d2ff', green: '#30d158', yellow: '#ffd60a', ground: '#bf9b6f', grey: '#8e8e93', purple: '#bf5af2' };
+const SERIES = {
+  pw: [['pin', 'Assorbita', C.yellow, 'W'], ['pout', 'Resa', C.red, 'W']],
+  tp: [['tout', 'Esterna', C.grey, '°'], ['prod', 'Mandata DG1', C.purple, '°'], ['buf', 'Accumulo', C.heat, '°'],
+       ['sg2', 'Mandata SG2', C.green, '°'], ['dhw', 'ACS', C.dhw, '°'], ['gret', 'Sonde', C.ground, '°']]
+};
+const RANGES = [[6, '6 ore'], [24, '24 ore'], [72, '3 giorni'], [168, '7 giorni']];
+
+const tcol = t => {
+  if (t == null || isNaN(t)) return '#48484a';
+  const s = [[5, [10, 132, 255]], [16, [100, 210, 255]], [26, [48, 209, 88]], [36, [255, 214, 10]], [46, [255, 159, 10]], [58, [255, 69, 58]]];
+  if (t <= s[0][0]) return `rgb(${s[0][1]})`;
+  for (let i = 1; i < s.length; i++) if (t <= s[i][0]) {
+    const [a, ca] = s[i - 1], [b, cb] = s[i], f = (t - a) / (b - a);
+    return `rgb(${ca.map((c, j) => Math.round(c + (cb[j] - c) * f))})`;
+  }
+  return `rgb(${s[s.length - 1][1]})`;
+};
+const loadcol = f => { const s = [[0, [48, 209, 88]], [.45, [255, 214, 10]], [.7, [255, 159, 10]], [1, [255, 69, 58]]];
+  for (let i = 1; i < s.length; i++) if (f <= s[i][0]) { const [a, ca] = s[i - 1], [b, cb] = s[i], t = (f - a) / (b - a); return `rgb(${ca.map((c, j) => Math.round(c + (cb[j] - c) * t))})`; }
+  return 'rgb(255,69,58)'; };
+const num = (v, d) => v == null || isNaN(v) ? '–' : v.toLocaleString('it-IT', { minimumFractionDigits: d, maximumFractionDigits: d });
+const pw = v => v == null ? '–' : v >= 1000 ? num(v / 1000, 2) + ' kW' : Math.round(v) + ' W';
+const two = n => String(n).padStart(2, '0');
+const isoDay = d => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+
+const CSS = `
+:host{display:block;max-width:1180px;margin:0 auto;--f:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Inter","Helvetica Neue",Roboto,sans-serif;--g1:#1c1c1e;--g2:#2c2c2e;--g3:#3a3a3c;--g4:#48484a;--mut:#8e8e93;--mut2:#636366}
+ha-card{overflow:hidden;background:#000;color:#f5f5f7;border:none;border-radius:28px;font-family:var(--f);padding:22px;-webkit-font-smoothing:antialiased;letter-spacing:-.1px}
+.hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+.hd .t{margin-right:auto}
+.hd h2{margin:0;font-size:28px;font-weight:700;letter-spacing:-.6px;line-height:1.1}
+.hd p{margin:3px 0 0;font-size:15px;color:var(--mut)}
+.wx{text-align:right;cursor:pointer;margin-left:8px}
+.wx b{display:block;font-size:30px;font-weight:300;letter-spacing:-.8px;line-height:1}
+.wx small{font-size:12px;color:var(--mut)}
+.chip{font-size:13px;font-weight:500;padding:6px 12px;border-radius:999px;background:var(--g1);color:#f5f5f7;cursor:pointer}
+.chip.htr{display:none;background:rgba(255,107,94,.16);color:#ff6b5e}
+.chip.htr.on{display:inline-block}
+.grp{background:var(--g1);border-radius:20px;padding:14px 18px 16px;margin-bottom:12px}
+.grp h4{margin:0 0 10px;font-size:13px;font-weight:600;color:var(--mut)}
+.q{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.q div{cursor:pointer;padding:0 12px;border-left:.5px solid var(--g3)}
+.q div:first-child{padding-left:0;border-left:0}
+.q small{display:block;font-size:12.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.q b{display:block;font-size:24px;font-weight:600;letter-spacing:-.6px;margin-top:2px}
+.q b span{font-size:14px;font-weight:500;color:var(--mut);margin-left:3px;letter-spacing:0}
+.seg{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;background:var(--g1);border-radius:12px;padding:3px;margin-bottom:12px}
+.seg div{display:flex;align-items:center;justify-content:center;gap:7px;padding:8px 6px;border-radius:9px;font-size:13.5px;font-weight:500;color:var(--mut);transition:background .35s,color .35s,box-shadow .35s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg div i{width:7px;height:7px;border-radius:50%;background:var(--c);flex:none;opacity:.7}
+.seg div.on{color:#fff;background:var(--c);box-shadow:0 3px 8px rgba(0,0,0,.35)}
+.seg div.on i{background:#fff;opacity:1}
+.alarm{display:none;margin:0 0 12px;padding:11px 16px;border-radius:14px;background:rgba(255,69,58,.15);color:#ff6961;font-size:14px;cursor:pointer}
+.alarm.on{display:block}
+.panel{background:var(--g1);border-radius:20px;overflow:hidden;margin-bottom:12px}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:var(--f);fill:#f5f5f7}
+.l{font-size:13px;fill:var(--mut)}
+.v{font-size:21px;font-weight:600;letter-spacing:-.4px}
+.vs{font-size:16px;font-weight:600}
+.h{cursor:pointer}
+.pipe{fill:none;stroke-width:6;stroke-linecap:round;stroke-linejoin:round;stroke:var(--g2)}
+.flow{fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:2 10;opacity:0;transition:opacity .6s}
+.flow.on{opacity:1;animation:dash 1.6s linear infinite}
+.flow.rev.on{animation-direction:reverse}
+@keyframes dash{to{stroke-dashoffset:-24}}
+.rot{transform-box:fill-box;transform-origin:center}
+.rot.on{animation:spin var(--spd,14s) linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.rg{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 10px}
+.rg .seg{margin:0;grid-template-columns:repeat(4,auto);flex:none}
+.rg .seg div{padding:6px 12px;font-size:13px;cursor:pointer}
+.rg .seg div.on{background:var(--g4);color:#fff}
+.nav{display:flex;align-items:center;gap:6px;margin-left:auto}
+.nav button,.nav input{font:500 13px var(--f);color:#f5f5f7;background:var(--g1);border:0;border-radius:10px;height:34px;padding:0 12px;cursor:pointer;color-scheme:dark}
+.nav button:hover,.nav input:hover{background:var(--g2)}
+.nav button:disabled{opacity:.35;cursor:default}
+.nav .now{color:#0a84ff}
+.nav span{font-size:13px;color:var(--mut);margin-right:4px}
+.ch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.cc{position:relative;background:var(--g1);border-radius:20px;padding:14px 16px 10px}
+.cc h3{margin:0;font-size:16px;font-weight:600;letter-spacing:-.2px}
+.lg{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0 4px;font-size:12px;color:var(--mut)}
+.lg span{display:flex;align-items:center;gap:5px;cursor:pointer}
+.lg i{width:8px;height:8px;border-radius:50%}
+.cc svg{touch-action:pan-y;cursor:crosshair}
+.cc svg text{font-size:10.5px;fill:var(--mut2)}
+.empty{font-size:13px;fill:var(--mut2)}
+.tip{position:absolute;top:46px;pointer-events:none;background:rgba(44,44,46,.92);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-radius:12px;padding:8px 11px;font-size:12px;min-width:132px;opacity:0;transition:opacity .15s;box-shadow:0 8px 24px rgba(0,0,0,.45);z-index:2}
+.tip.on{opacity:1}
+.tip b{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#f5f5f7}
+.tip div{display:flex;align-items:center;gap:6px;color:var(--mut);line-height:1.55}
+.tip div i{width:7px;height:7px;border-radius:50%}
+.tip div em{font-style:normal;color:#f5f5f7;margin-left:auto;padding-left:10px;font-variant-numeric:tabular-nums}
+@media (max-width:700px){.q{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:12px}.q div:nth-child(3){padding-left:0;border-left:0}.ch{grid-template-columns:minmax(0,1fr)}.seg div{font-size:12px}.nav{margin-left:0}}
+@media (prefers-reduced-motion:reduce){.flow.on,.rot.on{animation:none}}
+`;
+
+const pump = (x, y, id) => `<g id="${id}"><circle cx="${x}" cy="${y}" r="13" fill="#2c2c2e" stroke="#48484a" stroke-width="1.5"/><path class="pumptri" d="M${x - 5} ${y - 7}L${x + 8} ${y}L${x - 5} ${y + 7}Z" fill="#636366"/></g>`;
+
+const SVG = `
+<svg viewBox="0 0 960 430" role="img" aria-label="Schema della pompa di calore">
+<defs>
+ <linearGradient id="ea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a221a"/><stop offset="1" stop-color="#1c1c1e"/></linearGradient>
+ <linearGradient id="hp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3a3c"/><stop offset="1" stop-color="#2c2c2e"/></linearGradient>
+ <linearGradient id="gl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".10"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+ <clipPath id="cb"><rect x="742" y="40" width="78" height="150" rx="26"/></clipPath>
+ <clipPath id="cd"><rect x="742" y="248" width="78" height="150" rx="26"/></clipPath>
+</defs>
+
+<!-- terreno con 2 sonde in parallelo -->
+<rect x="0" y="292" width="320" height="138" fill="url(#ea)"/>
+<g class="h" data-k="gret">
+ <text x="28" y="44" class="l">Sonde geotermiche</text>
+ <text x="28" y="84" class="v" id="v_gret">–</text><text x="28" y="102" class="l">dal terreno</text>
+ <text x="150" y="84" class="v" id="v_gsup">–</text><text x="150" y="102" class="l">al terreno</text>
+ <text x="28" y="134" class="l" id="v_gmeta">–</text>
+</g>
+<path class="pipe" d="M352 220H112V408a14 14 0 0 1-28 0V250"/>
+<path class="pipe" d="M352 250H232V408a14 14 0 0 1-28 0V220"/>
+<path class="pipe" d="M84 250H232"/>
+<path class="pipe" d="M112 220H204"/>
+<g id="gflows">
+ <path class="flow" stroke="${C.cool}" d="M352 250H84V408a14 14 0 0 0 28 0V220H352"/>
+ <path class="flow" stroke="${C.cool}" d="M232 250V408a14 14 0 0 1-28 0V220"/>
+</g>
+<g class="h" data-k="gpump">${pump(300, 250, 'gp')}<text x="300" y="282" text-anchor="middle" class="l" id="v_gpump">–</text></g>
+
+<!-- pompa di calore -->
+<g class="h" data-k="pin">
+ <rect x="352" y="28" width="250" height="374" rx="30" fill="url(#hp)"/>
+ <rect x="352" y="28" width="250" height="374" rx="30" fill="url(#gl)"/>
+ <text x="477" y="60" text-anchor="middle" class="l" id="v_name">ecoGEO</text>
+ <circle cx="477" cy="160" r="72" fill="none" stroke="#3a3a3c" stroke-width="8"/>
+ <circle id="arc" cx="477" cy="160" r="72" fill="none" stroke="${C.green}" stroke-width="8" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100" transform="rotate(135 477 160)" style="transition:stroke-dasharray .8s,stroke .8s"/>
+ <g id="rot" class="rot"><circle cx="477" cy="160" r="58" fill="none" stroke="#48484a" stroke-width="1" stroke-dasharray="1 9"/></g>
+ <text x="477" y="168" text-anchor="middle" style="font-size:46px;font-weight:300;letter-spacing:-1.2px" id="v_cop">–</text>
+ <text x="477" y="194" text-anchor="middle" class="l" id="v_copl">COP</text>
+ <text x="477" y="258" text-anchor="middle" class="l" id="v_rpm">–</text>
+ <text x="380" y="304" class="l">Assorbita</text><text x="380" y="330" class="v" id="v_pin">–</text>
+ <text x="574" y="304" class="l" text-anchor="end">Resa</text><text x="574" y="330" class="v" text-anchor="end" id="v_pout">–</text>
+ <text x="477" y="378" text-anchor="middle" class="l" id="v_prod">–</text>
+</g>
+
+<!-- produzione: pompa + valvola 3 vie (accumulo / serpentino ACS) -->
+<path class="pipe" d="M602 120H700"/>
+<path class="pipe" d="M700 120V82H742"/>
+<path class="pipe" d="M700 120V320H742"/>
+<path class="pipe" d="M742 150H660V170H602" opacity=".55"/>
+<path class="pipe" d="M742 360H660V170" opacity=".55"/>
+<path class="pipe" d="M602 236H700" opacity=".8"/>
+<path class="flow" id="f_main" stroke="${C.heat}" d="M602 120H700"/>
+<path class="flow" id="f_buf" stroke="${C.heat}" d="M700 120V82H742"/>
+<path class="flow" id="f_dhw" stroke="${C.dhw}" d="M700 120V320H742"/>
+<path class="flow" id="f_htr" stroke="${C.dhw}" d="M602 236H700V320H742"/>
+<path class="flow" id="f_bufr" stroke="${C.heat}" d="M742 150H660V170H602" opacity=".5"/>
+<path class="flow" id="f_dhwr" stroke="${C.dhw}" d="M742 360H660V170H602" opacity=".5"/>
+<g class="h" data-k="ppump">${pump(640, 120, 'pp')}<text x="640" y="100" text-anchor="middle" class="l" id="v_ppump">–</text></g>
+<g>
+ <circle cx="700" cy="120" r="11" fill="#2c2c2e" stroke="#48484a" stroke-width="1.5"/>
+ <path id="v3up" d="M700 120L694 110H706Z" fill="#636366"/>
+ <path id="v3dn" d="M700 120L694 130H706Z" fill="#636366"/>
+</g>
+<text x="614" y="228" class="l" style="font-size:11px" id="t_htr">HTR</text>
+
+<path class="pipe" d="M800 82H852"/>
+<path class="flow" id="f_sg2" stroke="${C.heat}" d="M820 82H852"/>
+<!-- accumulo tecnico -->
+<g class="h" data-k="bufh" id="g_buf">
+ <rect x="742" y="40" width="78" height="150" rx="26" fill="#2c2c2e"/>
+ <rect id="bl" x="742" y="40" width="78" height="150" clip-path="url(#cb)" fill="#48484a" opacity=".55" style="transition:fill 1s"/>
+ <rect x="742" y="40" width="78" height="150" rx="26" fill="url(#gl)"/>
+ <text x="781" y="122" text-anchor="middle" class="vs" id="v_buf">–</text>
+ <text x="781" y="212" text-anchor="middle" class="l">Accumulo</text>
+ <text x="781" y="228" text-anchor="middle" class="l" id="v_bufsp">–</text>
+</g>
+<!-- ACS con serpentino -->
+<g class="h" data-k="dhw">
+ <rect x="742" y="248" width="78" height="150" rx="26" fill="#2c2c2e"/>
+ <rect id="dl" x="742" y="248" width="78" height="150" clip-path="url(#cd)" fill="#48484a" opacity=".55" style="transition:fill 1s"/>
+ <rect x="742" y="248" width="78" height="150" rx="26" fill="url(#gl)"/>
+ <path d="M742 320H804a8 8 0 0 1 0 16H760a6 6 0 0 0 0 12H804a6 6 0 0 1 0 12H742" fill="none" stroke="rgba(255,255,255,.38)" stroke-width="2" stroke-linecap="round"/>
+ <text x="781" y="296" text-anchor="middle" class="vs" id="v_dhw">–</text>
+ <text x="781" y="418" text-anchor="middle" class="l" id="v_dhwsp">–</text>
+</g>
+<!-- radiante SG2 -->
+<g class="h" data-k="sg2">
+ <rect x="852" y="40" width="96" height="188" rx="22" fill="#2c2c2e"/>
+ <text x="900" y="66" text-anchor="middle" class="l">Radiante</text>
+ <text x="900" y="104" text-anchor="middle" class="v" id="v_sg2">–</text>
+ <text x="900" y="124" text-anchor="middle" class="l" style="font-size:11.5px" id="v_sg2sp">–</text>
+ <path id="floor" d="M866 170q8-12 17 0t17 0t17 0t17 0" fill="none" stroke="#48484a" stroke-width="2.5" stroke-linecap="round"/>
+ <path d="M864 184h72" stroke="#48484a" stroke-width="2" stroke-linecap="round"/>
+ <text x="900" y="212" text-anchor="middle" class="l" style="font-size:11.5px" id="v_valve">–</text>
+</g>
+</svg>`;
+
+class EcoforestPdcCard extends HTMLElement {
+  setConfig(c) {
+    this._c = Object.assign({ prefix: 'sensor.c_t_ecoforest_ecogeo_1_9_', title: 'Pompa di calore', subtitle: 'Ecoforest ecoGEO 1-9 HTR', hours: 24, max_rpm: 9000 }, c || {});
+    this._built = false; this._hist = null; this._last = 0; this._hours = +this._c.hours || 24; this._end = null;
+  }
+  static getStubConfig() { return {}; }
+  getCardSize() { return 14; }
+  getGridOptions() { return { columns: 12, min_columns: 6 }; }
+  connectedCallback() { this._tm = setInterval(() => { if (!this._end) this._load(true); }, 300000); }
+  disconnectedCallback() { clearInterval(this._tm); }
+
+  _id(k) { return this._c.prefix + K[k]; }
+  _s(k) { return this._hass && this._hass.states[this._id(k)]; }
+  _n(k) { const s = this._s(k); const v = s ? parseFloat(s.state) : NaN; return isNaN(v) ? null : v; }
+  _f(k, d = 1, u = '') { const v = this._n(k); return v == null ? '–' : num(v, d) + u; }
+  _summer() { return (this._s('season') || {}).state === 'summer'; }
+
+  _build() {
+    const r = this.shadowRoot || this.attachShadow({ mode: 'open' });
+    const q = (id, k, l) => `<div data-k="${k}"><small>${l}</small><b id="${id}">–</b></div>`;
+    r.innerHTML = `<style>${CSS}</style><ha-card>
+      <div class="hd"><div class="t"><h2 id="ttl"></h2><p id="sub"></p></div>
+        <span class="chip htr" id="htr">HTR attivo</span>
+        <span class="chip" data-k="season" id="season">–</span>
+        <div class="wx" data-k="tout"><small>Esterna</small><b id="tout">–</b></div></div>
+      <div class="grp"><h4>Riepilogo annuale</h4><div class="q">
+        ${q('s1', 'spfy', 'SPF')}${q('s2', 'ely', 'Energia assorbita')}${q('s3', 'heaty', 'Calore reso')}${q('s4', 'cooly', 'Freddo reso')}</div></div>
+      <div class="seg" id="seg">
+        <div data-m="heat" style="--c:${C.heat}"><i></i>Riscaldamento</div>
+        <div data-m="dhw" style="--c:${C.dhw}"><i></i>Acqua calda</div>
+        <div data-m="cool" style="--c:${C.blue}"><i></i>Raffrescamento</div>
+        <div data-m="off" style="--c:#636366"><i></i><span id="offl">Ferma</span></div></div>
+      <div class="alarm" id="alarm" data-k="alarm">La pompa di calore segnala un allarme. Controlla il monitor.</div>
+      <div class="panel">${SVG}</div>
+      <div class="grp"><h4>Questo mese</h4><div class="q">
+        ${q('k1', 'spfm', 'SPF del mese')}${q('k4', 'elm', 'Energia assorbita nel mese')}${q('k3', 'heatm', 'Calore reso nel mese')}${q('k2', 'coolm', 'Freddo reso nel mese')}</div></div>
+      <div class="rg"><div class="seg" id="rng">${RANGES.map(([h, l]) => `<div data-h="${h}">${l}</div>`).join('')}</div>
+        <div class="nav"><span id="rlab"></span><button id="prev" aria-label="Periodo precedente">‹</button><input type="date" id="day" aria-label="Giorno"><button id="next" aria-label="Periodo successivo">›</button><button id="now" class="now">Adesso</button></div></div>
+      <div class="ch">
+        <div class="cc"><h3>Potenze</h3><div class="lg" id="lg_pw"></div><svg id="c_pw" viewBox="0 0 400 160"></svg><div class="tip" id="t_pw"></div></div>
+        <div class="cc"><h3>Temperature</h3><div class="lg" id="lg_tp"></div><svg id="c_tp" viewBox="0 0 400 160"></svg><div class="tip" id="t_tp"></div></div></div>
+    </ha-card>`;
+    const $ = id => r.getElementById(id);
+    $('ttl').textContent = this._c.title; $('sub').textContent = this._c.subtitle;
+    $('v_name').textContent = this._c.subtitle.replace(/^Ecoforest\s+/i, '');
+    r.addEventListener('click', e => {
+      const el = e.target.closest('[data-k]'); if (!el) return;
+      const ev = new Event('hass-more-info', { bubbles: true, composed: true });
+      ev.detail = { entityId: this._id(el.dataset.k) };
+      this.dispatchEvent(ev);
+    });
+    $('rng').addEventListener('click', e => { const d = e.target.closest('[data-h]'); if (d) { this._hours = +d.dataset.h; this._load(true); } });
+    $('prev').onclick = () => { this._end = new Date((this._end || new Date()) - this._hours * 3600e3); this._load(true); };
+    $('next').onclick = () => { const n = new Date(+(this._end || new Date()) + this._hours * 3600e3); this._end = n >= new Date() ? null : n; this._load(true); };
+    $('now').onclick = () => { this._end = null; this._load(true); };
+    $('day').onchange = e => {
+      if (!e.target.value) return;
+      const [y, m, d] = e.target.value.split('-').map(Number);
+      const end = new Date(y, m - 1, d, 23, 59, 59);
+      if (this._hours > 24) this._hours = 24;
+      this._end = end >= new Date() ? null : end; this._load(true);
+    };
+    for (const id of ['c_pw', 'c_tp']) {
+      const svg = $(id);
+      const mv = e => { const b = svg.getBoundingClientRect(); this._cursor((e.clientX - b.left) / b.width * 400); };
+      svg.addEventListener('pointermove', mv); svg.addEventListener('pointerdown', mv);
+      svg.addEventListener('pointerleave', () => this._cursor(null));
+    }
+    this._r = r; this._built = true;
+  }
+
+  _rangeUi() {
+    const $ = id => this._r.getElementById(id);
+    this._r.querySelectorAll('#rng div').forEach(d => d.classList.toggle('on', +d.dataset.h === this._hours));
+    const end = this._end || new Date(), start = new Date(end - this._hours * 3600e3);
+    const f = d => d.toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    $('rlab').textContent = this._end ? `${f(start)} – ${f(end)}` : 'in tempo reale';
+    $('day').value = isoDay(end); $('day').max = isoDay(new Date());
+    $('next').disabled = !this._end; $('now').style.visibility = this._end ? 'visible' : 'hidden';
+  }
+
+  async _load(force) {
+    if (!this._hass || !this._hass.callWS || !this._r) return;
+    if (!force && Date.now() - this._last < 300000) return;
+    this._last = Date.now(); this._rangeUi();
+    const summer = this._summer();
+    this._bufk = summer ? 'bufc' : 'bufh';
+    const keys = ['pin', 'pout', 'tout', 'prod', this._bufk, 'sg2', 'dhw', 'gret'];
+    const end = this._end || new Date(), start = new Date(end - this._hours * 3600e3);
+    const req = ++this._req;
+    try {
+      const res = await this._hass.callWS({ type: 'history/history_during_period', start_time: start.toISOString(), end_time: end.toISOString(),
+        entity_ids: keys.map(k => this._id(k)), minimal_response: true, no_attributes: true, significant_changes_only: false });
+      if (req !== this._req) return;
+      const out = {};
+      for (const k of keys) {
+        const rows = res[this._id(k)] || [];
+        out[k === this._bufk ? 'buf' : k] = rows.map(p => [p.lu != null ? p.lu * 1000 : Date.parse(p.last_updated || p.last_changed), parseFloat(p.s ?? p.state)]).filter(p => !isNaN(p[1]));
+      }
+      this._hist = { t0: +start, t1: +end, d: out }; this._charts();
+    } catch (e) { this._hist = { t0: +start, t1: +end, d: {}, err: true }; this._charts(); }
+  }
+
+  _chart(id, series, unit) {
+    const svg = this._r.getElementById(id), W = 400, H = 160, L = 32, R = 4, B = 18, T = 6;
+    const h = this._hist;
+    if (!h) { svg.innerHTML = `<text x="200" y="80" text-anchor="middle" class="empty">Caricamento…</text>`; return; }
+    const all = series.flatMap(([k]) => (h.d[k] || []).map(p => p[1]));
+    if (!all.length) { svg.innerHTML = `<text x="200" y="80" text-anchor="middle" class="empty">${h.err ? 'Storico non disponibile' : 'Nessun dato nel periodo'}</text>`; this._sc = Object.assign(this._sc || {}, { [id]: null }); return; }
+    let lo = Math.min(...all), hi = Math.max(...all);
+    const pad = (hi - lo) * .08 || 1; lo = unit === 'W' ? 0 : Math.floor(lo - pad); hi = Math.ceil(hi + pad);
+    const x = t => L + (t - h.t0) / (h.t1 - h.t0) * (W - L - R), y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+    let g = '';
+    for (let i = 0; i <= 3; i++) { const v = lo + (hi - lo) * i / 3, yy = y(v);
+      g += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="#2c2c2e" stroke-width=".8"/><text x="${L - 5}" y="${yy + 3}" text-anchor="end">${unit === 'W' && v >= 1000 ? num(v / 1000, 1) + 'k' : Math.round(v)}</text>`; }
+    const long = h.t1 - h.t0 > 30 * 3600e3;
+    for (let i = 0; i <= 4; i++) { const t = h.t0 + (h.t1 - h.t0) * i / 4, d = new Date(t);
+      const lab = long ? d.toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric' }) + ' ' + two(d.getHours()) + 'h' : two(d.getHours()) + ':' + two(d.getMinutes());
+      g += `<text x="${x(t)}" y="${H - 3}" text-anchor="${i === 0 ? 'start' : i === 4 ? 'end' : 'middle'}">${lab}</text>`; }
+    const summer = this._summer(), cols = [];
+    for (let [k, , col] of series) {
+      if (k === 'pout' && summer) col = C.blue;
+      cols.push(col);
+      const pts = (h.d[k] || []).slice(); if (!pts.length) continue;
+      pts.push([h.t1, pts[pts.length - 1][1]]);
+      let d = '', step = unit === 'W';
+      pts.forEach((p, i) => { const px = Math.max(L, x(p[0])), py = y(p[1]);
+        if (!i) d = `M${px} ${py}`; else d += step ? `H${px}V${py}` : `L${px} ${py}`; });
+      if (unit === 'W') g += `<path d="${d}V${y(0)}H${Math.max(L, x(pts[0][0]))}Z" fill="${col}" opacity=".14"/>`;
+      g += `<path d="${d}" fill="none" stroke="${col}" stroke-width="1.6" stroke-linejoin="round"/>`;
+    }
+    g += `<g id="${id}_cur" style="display:none"><line y1="${T}" y2="${H - B}" stroke="#f5f5f7" stroke-width=".8" opacity=".6"/>${series.map((s, i) => `<circle r="3.4" fill="${cols[i]}" stroke="#1c1c1e" stroke-width="1.5"/>`).join('')}</g>`;
+    svg.innerHTML = g;
+    this._sc = Object.assign(this._sc || {}, { [id]: { x, y, L, W, R, series, cols, unit } });
+  }
+  _charts() { if (!this._r) return; this._chart('c_pw', SERIES.pw, 'W'); this._chart('c_tp', SERIES.tp, '°C'); }
+
+  _cursor(vx) {
+    const h = this._hist;
+    for (const id of ['c_pw', 'c_tp']) {
+      const sc = this._sc && this._sc[id], tip = this._r.getElementById(id.replace('c_', 't_')), g = this._r.getElementById(id + '_cur');
+      if (!sc || !h || vx == null || vx < sc.L || vx > sc.W - sc.R) { tip.classList.remove('on'); if (g) g.style.display = 'none'; continue; }
+      const t = h.t0 + (vx - sc.L) / (sc.W - sc.L - sc.R) * (h.t1 - h.t0);
+      const at = arr => { if (!arr || !arr.length || arr[0][0] > t) return null; let a = 0, b = arr.length - 1;
+        while (a < b) { const m = (a + b + 1) >> 1; if (arr[m][0] <= t) a = m; else b = m - 1; } return arr[a][1]; };
+      g.style.display = ''; g.querySelector('line').setAttribute('x1', vx); g.querySelector('line').setAttribute('x2', vx);
+      const dots = g.querySelectorAll('circle'), summer = this._summer();
+      let rows = '';
+      sc.series.forEach(([k, n, , u], i) => {
+        const v = at(h.d[k]); const dot = dots[i];
+        if (v == null) { dot.style.display = 'none'; return; }
+        dot.style.display = ''; dot.setAttribute('cx', vx); dot.setAttribute('cy', sc.y(v));
+        const name = k === 'pout' ? (summer ? 'Freddo reso' : 'Calore reso') : n;
+        rows += `<div><i style="background:${sc.cols[i]}"></i>${name}<em>${u === 'W' ? pw(v) : num(v, 1) + '°'}</em></div>`;
+      });
+      const d = new Date(t);
+      tip.innerHTML = `<b>${d.toLocaleString('it-IT', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</b>${rows}`;
+      const svg = this._r.getElementById(id), cw = svg.parentElement.clientWidth, sx = svg.getBoundingClientRect().width / 400, left = svg.offsetLeft + vx * sx;
+      tip.style.left = (left > cw * .55 ? left - tip.offsetWidth - 12 : left + 12) + 'px';
+      tip.classList.add('on');
+    }
+  }
+
+  set hass(h) {
+    this._hass = h;
+    if (!this._c) return;
+    const first = !this._built;
+    if (first) { this._build(); this._req = 0; }
+    const $ = id => this._r.getElementById(id);
+    const T = (id, t) => { const e = $(id); if (e && e.textContent !== t) e.textContent = t; };
+    const on = (id, b) => { const e = $(id); if (e) e.classList.toggle('on', !!b); };
+
+    const mode = this._s('mode') ? this._s('mode').state : 'off';
+    const summer = this._summer();
+    const winter = (this._s('season') || {}).state === 'winter';
+    const alarm = (this._s('alarm') || {}).state === 'alarm';
+    const rpm = this._n('rpm') || 0, running = rpm > 0;
+    const cooling = mode === 'cooling', heat = mode === 'heating' || mode === 'heating_htr', dhw = mode === 'dhw';
+    const he = this._c.htr_entity && h.states[this._c.htr_entity];
+    const htr = running && (mode === 'heating_htr' || (he && he.state === 'on'));
+    const hot = cooling ? C.cool : C.heat;
+
+    T('tout', this._f('tout', 1, '°'));
+    T('season', summer ? 'Estate' : winter ? 'Inverno' : 'Mezza stagione');
+    const act = { heat, dhw, cool: cooling, off: mode === 'off' || mode === 'starting' };
+    this._r.querySelectorAll('#seg div').forEach(d => d.classList.toggle('on', !!act[d.dataset.m]));
+    T('offl', mode === 'starting' ? 'In avvio' : 'Ferma');
+    on('alarm', alarm); on('htr', htr); on('f_htr', htr);
+    $('t_htr').setAttribute('fill', htr ? C.dhw : '#8e8e93');
+
+    // sonde
+    T('v_gret', this._f('gret', 1, '°')); T('v_gsup', this._f('gsup', 1, '°'));
+    const a = this._n('gret'), b = this._n('gsup');
+    T('v_gmeta', (a != null && b != null ? 'Δt ' + num(Math.abs(a - b), 1) + ' K   ·   ' : '') + this._f('gpress', 1, ' bar'));
+    const gpv = this._n('gpump') || 0;
+    T('v_gpump', 'captazione ' + num(gpv, 0) + ' %');
+    this._r.querySelectorAll('#gflows path').forEach(p => p.classList.toggle('on', gpv > 0));
+    $('gp').querySelector('.pumptri').setAttribute('fill', gpv > 0 ? C.cool : '#636366');
+
+    // PDC
+    const eff = summer ? this._n('eer') : this._n('cop');
+    T('v_copl', summer ? 'EER' : 'COP');
+    T('v_cop', running && eff ? num(eff, 1) : '–');
+    const load = Math.min(rpm / (+this._c.max_rpm || 9000), 1);
+    $('arc').setAttribute('stroke-dasharray', `${running ? Math.max(load, .02) * 75 : 0} 100`);
+    $('arc').style.opacity = running ? 1 : 0;
+    $('arc').setAttribute('stroke', loadcol(load));
+    const rot = $('rot'); rot.classList.toggle('on', running);
+    rot.style.setProperty('--spd', running ? Math.max(6, 36000 / rpm) + 's' : '0s');
+    T('v_rpm', running ? 'Compressore ' + num(load * 100, 0) + ' %  ·  ' + num(rpm, 0) + ' giri/min' : 'Compressore fermo');
+    T('v_pin', pw(this._n('pin'))); T('v_pout', pw(this._n('pout')));
+    T('v_prod', 'Produzione ' + this._f('prod', 1, '°') + '   ·   ritorno ' + this._f('pret', 1, '°'));
+
+    // produzione
+    const ppv = this._n('ppump') || 0;
+    T('v_ppump', 'produzione ' + num(ppv, 0) + ' %');
+    $('pp').querySelector('.pumptri').setAttribute('fill', ppv > 0 ? hot : '#636366');
+    const toBuf = running && (heat || cooling), toDhw = running && dhw;
+    ['f_main', 'f_buf', 'f_bufr'].forEach(i => $(i).setAttribute('stroke', hot));
+    on('f_main', toBuf || toDhw); on('f_buf', toBuf); on('f_bufr', toBuf); on('f_dhw', toDhw); on('f_dhwr', toDhw || htr);
+    $('v3up').setAttribute('fill', toBuf ? hot : '#636366'); $('v3dn').setAttribute('fill', toDhw ? C.dhw : '#636366');
+
+    // accumulo
+    const bk = summer ? 'bufc' : 'bufh', bsk = summer ? 'bufspc' : 'bufsph';
+    $('g_buf').dataset.k = bk;
+    T('v_buf', this._f(bk, 1, '°')); T('v_bufsp', 'setpoint ' + this._f(bsk, 1, '°'));
+    $('bl').setAttribute('fill', tcol(this._n(bk)));
+    // ACS
+    T('v_dhw', this._f('dhw', 1, '°')); T('v_dhwsp', 'ACS · setpoint ' + this._f('dhwsp', 1, '°'));
+    $('dl').setAttribute('fill', tcol(this._n('dhw')));
+    // SG2
+    const valve = this._n('valve') || 0;
+    T('v_sg2', this._f('sg2', 1, '°'));
+    T('v_sg2sp', 'setpoint ' + this._f(summer ? 'sg2spc' : 'sg2sph', 1, '°'));
+    T('v_valve', 'miscelatrice ' + this._f('valve', 0, ' %'));
+    $('f_sg2').setAttribute('stroke', hot); on('f_sg2', valve > 0);
+    $('floor').setAttribute('stroke', valve > 0 ? tcol(this._n('sg2')) : '#48484a');
+
+    // riepiloghi
+    const kwh = k => { const v = this._n(k); return v == null ? '–' : `${num(v, 0)}<span>kWh</span>`; };
+    const mwh = k => { const v = this._n(k); return v == null ? '–' : (v >= 1000 ? `${num(v / 1000, 2)}<span>MWh</span>` : `${num(v, 0)}<span>kWh</span>`); };
+    $('k1').textContent = this._f('spfm', 1); $('k2').innerHTML = kwh('coolm'); $('k3').innerHTML = kwh('heatm'); $('k4').innerHTML = kwh('elm');
+    $('s1').textContent = this._f('spfy', 1); $('s2').innerHTML = mwh('ely'); $('s3').innerHTML = mwh('heaty'); $('s4').innerHTML = mwh('cooly');
+
+    const sk = summer ? 's' : 'w', seasonChanged = this._season !== undefined && this._season !== sk;
+    this._season = sk;
+    if (first || seasonChanged) {
+      const lg = (id, s) => { $(id).innerHTML = s.map(([k, n, c]) => `<span data-k="${k === 'buf' ? bk : k}"><i style="background:${k === 'pout' && summer ? C.blue : c}"></i>${k === 'pout' ? (summer ? 'Freddo reso' : 'Calore reso') : n}</span>`).join(''); };
+      lg('lg_pw', SERIES.pw); lg('lg_tp', SERIES.tp); this._rangeUi(); this._charts();
+    }
+    this._load(seasonChanged);
+  }
+}
+if (!customElements.get('ecoforest-pdc-card')) customElements.define('ecoforest-pdc-card', EcoforestPdcCard);
+window.customCards = window.customCards || [];
+if (!window.customCards.some(c => c.type === 'ecoforest-pdc-card'))
+  window.customCards.push({ type: 'ecoforest-pdc-card', name: 'Ecoforest – pompa di calore', description: 'Schema animato e grafici della pompa di calore Ecoforest ecoGEO' });
+console.info('%c ECOFOREST-PDC-CARD %c ' + VERSION, 'background:#30d158;color:#000', 'color:#30d158');
+})();
