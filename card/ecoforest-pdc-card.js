@@ -8,7 +8,7 @@
    max_rpm: 9000                              (facoltativo: giri massimi del compressore per l'anello)
    image: /local/ecogeo.png                   (facoltativo: foto scontornata della pompa, fa da sfondo al riquadro) */
 (() => {
-const VERSION = '0.9.0';
+const VERSION = '0.10.0';
 const K = {
   mode: 'modalita_di_lavoro', season: 'modo_stagionale', alarm: 'stato_allarme',
   pin: 'potenza_elettrica_assorbita', pout: 'potenza_utile_resa', cop: 'cop', eer: 'eer',
@@ -28,6 +28,7 @@ const K = {
 const C = { red: '#d6837c', blue: '#7fa3d9', heat: '#e0a273', dhw: '#d6837c', cool: '#86c4cf', green: '#8fc79a', yellow: '#e3cf86', ground: '#b89a7a', grey: '#8e8e93', purple: '#b49ad6' };
 const SERIES = {
   pw: [['pin', 'Assorbita', C.yellow, 'W'], ['pout', 'Resa', C.red, 'W']],
+  pwlg: [['pin', 'Assorbita', C.yellow], ['pout', 'Calore reso', C.red], ['pout', 'Freddo reso', C.blue]],
   tp: [['tout', 'Esterna', C.grey, '°'], ['prod', 'Mandata DG1', C.purple, '°'], ['buf', 'Accumulo', C.heat, '°'],
        ['sg2', 'Mandata SG2', C.green, '°'], ['dhw', 'ACS', C.dhw, '°'], ['gret', 'Sonde', C.ground, '°']]
 };
@@ -76,8 +77,8 @@ ha-card{display:block;overflow:hidden;background:#000;color:#f5f5f7;border:none;
 .seg{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;background:var(--g1);border-radius:12px;padding:3px;margin-bottom:12px}
 .seg div{display:flex;align-items:center;justify-content:center;gap:7px;padding:8px 6px;border-radius:9px;font-size:13.5px;font-weight:500;color:var(--mut);transition:background .35s,color .35s,box-shadow .35s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .seg div i{width:7px;height:7px;border-radius:50%;background:var(--c);flex:none;opacity:.7}
-.seg div.on{color:#1c1c1e;background:var(--c);box-shadow:0 3px 8px rgba(0,0,0,.35)}
-.seg div.on i{background:#1c1c1e;opacity:.7}
+.seg div.on{color:var(--t,#1c1c1e);background:var(--c);box-shadow:0 3px 8px rgba(0,0,0,.35)}
+.seg div.on i{background:var(--t,#1c1c1e);opacity:.7}
 .alarm{display:none;margin:0 0 12px;padding:11px 16px;border-radius:14px;background:rgba(255,69,58,.15);color:#ff6961;font-size:14px;cursor:pointer}
 .alarm.on{display:block}
 .panel{background:var(--g1);border-radius:20px;overflow:hidden;margin-bottom:12px}
@@ -168,10 +169,10 @@ const SVG = (ph) => `
 <path class="pipe" d="M84 250H232"/>
 <path class="pipe" d="M112 220H204"/>
 <g id="gflows">
- <path class="flow" stroke="${C.cool}" d="M352 250H84V408a14 14 0 0 0 28 0V220H352"/>
- <path class="flow" stroke="${C.cool}" d="M232 250V408a14 14 0 0 1-28 0V220"/>
+ <path class="flow" d="M352 220H112V408a14 14 0 0 1-28 0V250H352"/>
+ <path class="flow" d="M204 220V408a14 14 0 0 0 28 0V250"/>
 </g>
-<g class="h" data-k="gpump">${pump(300, 250, 'gp', 180)}<text x="300" y="282" text-anchor="middle" class="l" style="font-size:12px">captazione</text><text x="300" y="298" text-anchor="middle" class="l" id="v_gpump">–</text></g>
+<g class="h" data-k="gpump">${pump(300, 220, 'gp', 180)}<text x="300" y="184" text-anchor="middle" class="l" style="font-size:12px">captazione</text><text x="300" y="200" text-anchor="middle" class="l" id="v_gpump">–</text></g>
 
 <!-- pompa di calore -->
 <g class="h" data-k="pin">
@@ -355,10 +356,10 @@ class EcoforestPdcCard extends HTMLElement {
       <div class="grp"><h4>Riepilogo annuale</h4><div class="q">
         ${q('s1', 'spfy', 'SPF')}${q('s2', 'ely', 'Energia assorbita')}${q('s3', 'heaty', 'Calore reso')}${q('s4', 'cooly', 'Freddo reso')}</div></div>
       <div class="seg" id="seg">
-        <div data-m="dhw" style="--c:${C.dhw}"><i></i>ACS</div>
-        <div data-m="heat" style="--c:${C.heat}"><i></i>Riscaldamento</div>
-        <div data-m="cool" style="--c:${C.blue}"><i></i>Raffrescamento</div>
-        <div data-m="off" style="--c:#8e8e93"><i></i><span id="offl">Ferma</span></div></div>
+        <div data-m="dhw" style="--c:#cf5c54;--t:#fff"><i></i>ACS</div>
+        <div data-m="heat" style="--c:#eaa59d"><i></i>Riscaldamento</div>
+        <div data-m="cool" style="--c:#a9c8ec"><i></i>Raffrescamento</div>
+        <div data-m="off" style="--c:#e5e5ea"><i></i><span id="offl">Ferma</span></div></div>
       <div class="alarm" id="alarm" data-k="alarm">La pompa di calore segnala un allarme. Controlla il monitor.</div>
       <div class="panel" id="panel">${SVG(this._ph())}</div>
       <div class="grp"><h4>Questo mese</h4><div class="q">
@@ -422,7 +423,7 @@ class EcoforestPdcCard extends HTMLElement {
     this._last = Date.now(); this._rangeUi();
     const summer = this._summer();
     this._bufk = summer ? 'bufc' : 'bufh';
-    const keys = ['pin', 'pout', 'tout', 'prod', this._bufk, 'sg2', 'dhw', 'gret'];
+    const keys = ['pin', 'pout', 'tout', 'prod', this._bufk, 'sg2', 'dhw', 'gret', 'mode'];
     const end = this._end || new Date(), start = new Date(end - this._hours * 3600e3);
     const req = ++this._req;
     try {
@@ -432,7 +433,8 @@ class EcoforestPdcCard extends HTMLElement {
       const out = {};
       for (const k of keys) {
         const rows = res[this._id(k)] || [];
-        out[k === this._bufk ? 'buf' : k] = rows.map(p => [p.lu != null ? p.lu * 1000 : Date.parse(p.last_updated || p.last_changed), parseFloat(p.s ?? p.state)]).filter(p => !isNaN(p[1]));
+        const pts = rows.map(p => [p.lu != null ? p.lu * 1000 : Date.parse(p.last_updated || p.last_changed), p.s ?? p.state]);
+        out[k === this._bufk ? 'buf' : k] = k === 'mode' ? pts : pts.map(p => [p[0], parseFloat(p[1])]).filter(p => !isNaN(p[1]));
       }
       this._hist = { t0: +start, t1: +end, d: out }; this._charts();
     } catch (e) { this._hist = { t0: +start, t1: +end, d: {}, err: true }; this._charts(); }
@@ -454,15 +456,32 @@ class EcoforestPdcCard extends HTMLElement {
     for (let i = 0; i <= 4; i++) { const t = h.t0 + (h.t1 - h.t0) * i / 4, d = new Date(t);
       const lab = long ? d.toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric' }) + ' ' + two(d.getHours()) + 'h' : two(d.getHours()) + ':' + two(d.getMinutes());
       g += `<text x="${x(t)}" y="${H - 3}" text-anchor="${i === 0 ? 'start' : i === 4 ? 'end' : 'middle'}">${lab}</text>`; }
-    const summer = this._summer(), cols = [];
+    const summer = this._summer(), cols = [], modes = h.d.mode || [];
+    const modeAt = t => { let m = null; for (const p of modes) { if (p[0] <= t) m = p[1]; else break; } return m; };
+    this._modeAt = modeAt;
     for (let [k, , col] of series) {
-      if (k === 'pout' && summer) col = C.blue;
       cols.push(col);
       const pts = (h.d[k] || []).slice(); if (!pts.length) continue;
       pts.push([h.t1, pts[pts.length - 1][1]]);
       let d = '', step = unit === 'W';
       pts.forEach((p, i) => { const px = Math.max(L, x(p[0])), py = y(p[1]);
         if (!i) d = `M${px} ${py}`; else d += step ? `H${px}V${py}` : `L${px} ${py}`; });
+      if (k === 'pout') {
+        // split at every point and every mode change, colour each piece by the mode in force
+        const cuts = [...new Set([...pts.map(p => p[0]), ...modes.map(p => p[0]).filter(t => t > pts[0][0] && t < h.t1)])].sort((a, b) => a - b);
+        let vi = 0, prevY = null;
+        for (let c = 0; c < cuts.length - 1; c++) {
+          const ta = cuts[c], tb = cuts[c + 1];
+          while (vi + 1 < pts.length && pts[vi + 1][0] <= ta) vi++;
+          const v = pts[vi][1], xa = Math.max(L, x(ta)), xb = Math.max(L, x(tb)), yy = y(v);
+          const cc = modeAt(ta) === 'cooling' ? C.blue : C.red;
+          if (xb <= xa) { prevY = yy; continue; }
+          if (v > 0) g += `<rect x="${xa}" y="${yy}" width="${xb - xa}" height="${y(0) - yy}" fill="${cc}" opacity=".14"/>`;
+          g += `<path d="M${xa} ${prevY ?? yy}V${yy}H${xb}" fill="none" stroke="${cc}" stroke-width="1.6"/>`;
+          prevY = yy;
+        }
+        continue;
+      }
       if (unit === 'W') g += `<path d="${d}V${y(0)}H${Math.max(L, x(pts[0][0]))}Z" fill="${col}" opacity=".14"/>`;
       g += `<path d="${d}" fill="none" stroke="${col}" stroke-width="1.6" stroke-linejoin="round"/>`;
     }
@@ -487,8 +506,10 @@ class EcoforestPdcCard extends HTMLElement {
         const v = at(h.d[k]); const dot = dots[i];
         if (v == null) { dot.style.display = 'none'; return; }
         dot.style.display = ''; dot.setAttribute('cx', vx); dot.setAttribute('cy', sc.y(v));
-        const name = k === 'pout' ? (summer ? 'Freddo reso' : 'Calore reso') : n;
-        rows += `<div><i style="background:${sc.cols[i]}"></i>${name}<em>${u === 'W' ? pw(v) : num(v, 1) + '°'}</em></div>`;
+        const cool = k === 'pout' && this._modeAt && this._modeAt(t) === 'cooling';
+        const name = k === 'pout' ? (cool ? 'Freddo reso' : 'Calore reso') : n;
+        if (k === 'pout') dot.setAttribute('fill', cool ? C.blue : C.red);
+        rows += `<div><i style="background:${k === 'pout' ? (cool ? C.blue : C.red) : sc.cols[i]}"></i>${name}<em>${u === 'W' ? pw(v) : num(v, 1) + '°'}</em></div>`;
       });
       const d = new Date(t);
       tip.innerHTML = `<b>${d.toLocaleString('it-IT', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</b>${rows}`;
@@ -587,7 +608,7 @@ class EcoforestPdcCard extends HTMLElement {
     this._season = sk;
     if (first || seasonChanged) {
       const lg = (id, s) => { $(id).innerHTML = s.map(([k, n, c]) => `<span data-k="${k === 'buf' ? bk : k}"><i style="background:${k === 'pout' && summer ? C.blue : c}"></i>${k === 'pout' ? (summer ? 'Freddo reso' : 'Calore reso') : n}</span>`).join(''); };
-      lg('lg_pw', SERIES.pw); lg('lg_tp', SERIES.tp); this._rangeUi(); this._charts();
+      $('lg_pw').innerHTML = SERIES.pwlg.map(([k, n, c]) => `<span data-k="${k}"><i style="background:${c}"></i>${n}</span>`).join(''); lg('lg_tp', SERIES.tp); this._rangeUi(); this._charts();
     }
     this._load(seasonChanged);
   }
