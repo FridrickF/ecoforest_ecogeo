@@ -6,9 +6,10 @@
    hours: 24                                  (facoltativo, periodo iniziale dei grafici: 6, 24, 72, 168)
    htr_entity: binary_sensor.xxx              (facoltativo: HTR attivo, anche in raffrescamento)
    max_rpm: 9000                              (facoltativo: giri massimi del compressore per l'anello)
-   image: /local/ecogeo.png                   (facoltativo: foto scontornata della pompa, fa da sfondo al riquadro) */
+   image: /local/ecogeo.png                   (facoltativo: foto scontornata della pompa, fa da sfondo al riquadro)
+   demo: true                                 (facoltativo: tasti per simulare le modalità) */
 (() => {
-const VERSION = '0.11.0';
+const VERSION = '0.12.0';
 const K = {
   mode: 'modalita_di_lavoro', season: 'modo_stagionale', alarm: 'stato_allarme',
   pin: 'potenza_elettrica_assorbita', pout: 'potenza_utile_resa', cop: 'cop', eer: 'eer',
@@ -85,6 +86,11 @@ ha-card{display:block;overflow:hidden;background:#000;color:#f5f5f7;border:none;
 svg{display:block;width:100%;height:auto}
 svg text{font-family:var(--f);fill:#f5f5f7}
 .l{font-size:13px;fill:var(--mut)}
+.dk{fill:#1c1c1e;font-weight:500}
+.dk2{fill:#6e6e73}
+.demo{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px;font-size:12.5px;color:var(--mut)}
+.demo button{font:500 12.5px var(--f);color:#f5f5f7;background:var(--g1);border:0;border-radius:999px;padding:7px 12px;cursor:pointer}
+.demo button.on{background:#f5f5f7;color:#1c1c1e}
 .v{font-size:21px;font-weight:600;letter-spacing:-.4px}
 .vs{font-size:16px;font-weight:600}
 .h{cursor:pointer}
@@ -137,11 +143,14 @@ const coil = (x, w, y0, y1) => {
   return g + `<path d="M${x} ${y0}H${l}M${x} ${y1}H${l}" stroke-width="3"/></g>`;
 };
 const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const ring = (cx, cy, r, sw, r2, fs, sz) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#3a3a3c" stroke-width="${sw}"/>
+const ring = (cx, cy, r, sw, r2, fs, sz, lt) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${lt ? '#d8d8dc' : '#3a3a3c'}" stroke-width="${sw}"/>
  <circle id="arc" cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#8fc79a" stroke-width="${sw}" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100" transform="rotate(135 ${cx} ${cy})" style="transition:stroke-dasharray .8s,stroke .8s"/>
- <g id="rot" class="rot"><circle cx="${cx}" cy="${cy}" r="${r2}" fill="none" stroke="#48484a" stroke-width="1" stroke-dasharray="1 9"/></g>
- <text x="${cx}" y="${cy + fs * .2}" text-anchor="middle" style="font-size:${fs}px;font-weight:300;letter-spacing:-1px" id="v_cop">–</text>
- <text x="${cx}" y="${cy + fs * .2 + (sz === 'l' ? 24 : 18)}" text-anchor="middle" class="l" style="font-size:${sz === 'l' ? 13 : 12}px" id="v_copl">COP</text>`;
+ <g id="rot" class="rot"><circle cx="${cx}" cy="${cy}" r="${r2}" fill="none" stroke="${lt ? '#b8b8bd' : '#48484a'}" stroke-width="1" stroke-dasharray="1 9"/></g>
+ <text x="${cx}" y="${cy + fs * .2}" text-anchor="middle" class="${lt ? 'dk' : ''}" style="font-size:${fs}px;font-weight:300;letter-spacing:-1px" id="v_cop">–</text>
+ <text x="${cx}" y="${cy + fs * .2 + (sz === 'l' ? 18 : 12)}" text-anchor="middle" class="${lt ? 'dk2' : 'l'}" style="font-size:${sz === 'l' ? 12 : 9}px" id="v_copl">COP</text>`;
+const photoImg = (url, x, y, w, h) => `<image href="${esc(url)}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet"/>`;
+// text column on the white front, left of the logo; rows = [label, id, value font size]
+const stack = (cx, rows) => rows.map(([y, cls, fs, id, txt]) => `<text x="${cx}" y="${y}" text-anchor="middle" class="${cls}" style="font-size:${fs}px"${id ? ` id="${id}"` : ''}>${txt || '–'}</text>`).join('');
 const photo = (url, x, y, w, h, r, id) => `<clipPath id="${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/></clipPath><image href="${esc(url)}" x="${x}" y="${y - h * .04}" width="${w}" height="${h * 1.08}" preserveAspectRatio="xMidYMid meet" clip-path="url(#${id})"/>`;
 const glass = (x, y, w, h, r) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="rgba(28,28,30,.74)"/>`;
 const pump = (x, y, id, rot = 0) => `<g id="${id}" transform="rotate(${rot} ${x} ${y})"><circle cx="${x}" cy="${y}" r="13" fill="#2c2c2e" stroke="#48484a" stroke-width="1.5"/><path class="pumptri" d="M${x - 5} ${y - 7}L${x + 8} ${y}L${x - 5} ${y + 7}Z" fill="#636366"/></g>`;
@@ -171,18 +180,22 @@ const SVG = (ph) => `
  <path class="flow" d="M352 220H84V408a14 14 0 0 0 28 0V250H352"/>
  <path class="flow" d="M204 220V408a14 14 0 0 0 28 0V250"/>
 </g>
-<g class="h" data-k="gpump">${pump(300, 220, 'gp', 180)}<text x="300" y="184" text-anchor="middle" class="l" style="font-size:12px">captazione</text><text x="300" y="200" text-anchor="middle" class="l" id="v_gpump">–</text></g>
+<g class="h" data-k="gpump">${pump(300, 220, 'gp', 180)}<text x="300" y="184" text-anchor="middle" class="l" style="font-size:12px">Captazione</text><text x="300" y="200" text-anchor="middle" class="l" id="v_gpump">–</text></g>
 
 <!-- pompa di calore -->
-<g class="h" data-k="pin">
+<g class="h" data-k="pin">${ph ? `
+ <rect x="352" y="16" width="250" height="404" fill="transparent"/>
+ ${photoImg(ph, 358, 16, 239, 404)}
+ ${ring(483, 126, 40, 6, 32, 30, 'l', 1)}
+ ${stack(483, [[180, 'dk2', 11, '', 'Compressore'], [196, 'dk', 13, 'v_cmp'], [210, 'dk2', 11, 'v_rpmn'], [236, 'dk2', 11, '', 'Assorbita'], [254, 'dk', 17, 'v_pin'], [278, 'dk2', 11, '', 'Resa'], [296, 'dk', 17, 'v_pout'], [322, 'dk2', 11, '', 'Produzione'], [339, 'dk', 14, 'v_pv'], [362, 'dk2', 11, '', 'Ritorno'], [379, 'dk', 14, 'v_rv']])}` : `
  <rect x="352" y="28" width="250" height="374" rx="30" fill="url(#hp)"/>
- ${ph ? photo(ph, 352, 28, 250, 374, 30, 'php') : '<rect x="352" y="28" width="250" height="374" rx="30" fill="url(#gl)"/>'}
+ <rect x="352" y="28" width="250" height="374" rx="30" fill="url(#gl)"/>
  <text x="477" y="60" text-anchor="middle" class="l" id="v_name">ecoGEO</text>
- ${ph ? glass(392, 44, 170, 22, 11) + `<circle cx="477" cy="160" r="84" fill="rgba(28,28,30,.74)"/>` + glass(372, 244, 210, 22, 11) + glass(366, 280, 222, 110, 20) : ''}${ring(477, 160, 72, 8, 58, 46, 'l')}
+ ${ring(477, 160, 72, 8, 58, 46, 'l')}
  <text x="477" y="258" text-anchor="middle" class="l" id="v_rpm">–</text>
  <text x="380" y="304" class="l">Assorbita</text><text x="380" y="330" class="v" id="v_pin">–</text>
  <text x="574" y="304" class="l" text-anchor="end">Resa</text><text x="574" y="330" class="v" text-anchor="end" id="v_pout">–</text>
- <text x="477" y="378" text-anchor="middle" class="l" id="v_prod">–</text>
+ <text x="477" y="378" text-anchor="middle" class="l" id="v_prod">–</text>`}
 </g>
 
 <!-- produzione: HTR in alto, mandata al centro, ritorni in basso -->
@@ -198,7 +211,7 @@ const SVG = (ph) => `
 <path class="flow" id="f_buf" d="M700 140V282H742"/>
 <path class="flow" id="f_dhwr" d="M742 160H660V204H602" opacity=".6"/>
 <path class="flow" id="f_bufr" d="M742 360H660V204H602" opacity=".6"/>
-<g class="h" data-k="ppump">${pump(640, 140, 'pp')}<text x="640" y="106" text-anchor="middle" class="l" style="font-size:12px">produzione</text><text x="640" y="121" text-anchor="middle" class="l" id="v_ppump">–</text></g>
+<g class="h" data-k="ppump">${pump(640, 140, 'pp')}<text x="640" y="106" text-anchor="middle" class="l" style="font-size:12px">Produzione</text><text x="640" y="121" text-anchor="middle" class="l" id="v_ppump">–</text></g>
 <g>
  <circle cx="700" cy="140" r="11" fill="#2c2c2e" stroke="#48484a" stroke-width="1.5"/>
  <path id="v3dn" d="M700 140L694 130H706Z" fill="#636366"/>
@@ -248,19 +261,19 @@ const SVG_M = (ph) => `
  <clipPath id="cb"><rect x="300" y="166" width="70" height="120" rx="22"/></clipPath>
 </defs>
 <!-- produzione: HTR in alto, mandata al centro, ritorni in basso -->
-<path class="pipe" d="M230 46H300" opacity=".8"/>
-<path class="pipe" d="M230 80H276"/>
+<path class="pipe" d="M212 46H300" opacity=".8"/>
+<path class="pipe" d="M212 80H276"/>
 <path class="pipe" d="M276 80V46"/>
 <path class="pipe" d="M276 80V194H300"/>
-<path class="pipe" d="M300 96H262V132H230" opacity=".55"/>
+<path class="pipe" d="M300 96H262V132H212" opacity=".55"/>
 <path class="pipe" d="M300 256H262V132" opacity=".55"/>
-<path class="flow" id="f_htr" d="M230 46H300"/>
-<path class="flow" id="f_main" d="M230 80H276"/>
+<path class="flow" id="f_htr" d="M212 46H300"/>
+<path class="flow" id="f_main" d="M212 80H276"/>
 <path class="flow" id="f_dhw" d="M276 80V46H300"/>
 <path class="flow" id="f_buf" d="M276 80V194H300"/>
-<path class="flow" id="f_dhwr" d="M300 96H262V132H230" opacity=".6"/>
-<path class="flow" id="f_bufr" d="M300 256H262V132H230" opacity=".6"/>
-<g class="h" data-k="ppump">${pump(250, 80, 'pp')}<text x="236" y="106" class="l" style="font-size:9.5px">produzione</text><text x="236" y="118" class="l" style="font-size:10px" id="v_ppump">–</text></g>
+<path class="flow" id="f_dhwr" d="M300 96H262V132H212" opacity=".6"/>
+<path class="flow" id="f_bufr" d="M300 256H262V132H212" opacity=".6"/>
+<g class="h" data-k="ppump">${pump(250, 80, 'pp')}<text x="236" y="106" class="l" style="font-size:9.5px">Produzione</text><text x="236" y="118" class="l" style="font-size:10px" id="v_ppump">–</text></g>
 <g><circle cx="276" cy="80" r="9" fill="#2c2c2e" stroke="#48484a" stroke-width="1.5"/>
  <path id="v3dn" d="M276 80L271 72H281Z" fill="#636366"/><path id="v3up" d="M276 80L271 88H281Z" fill="#636366"/></g>
 <text x="236" y="40" class="l" style="font-size:10.5px" id="t_htr">HTR</text>
@@ -268,15 +281,19 @@ const SVG_M = (ph) => `
 <path class="pipe" d="M370 226H392V350H380"/>
 <path class="flow" id="f_sg2" d="M370 226H392V350H380"/>
 <!-- pompa di calore -->
-<g class="h" data-k="pin">
+<g class="h" data-k="pin">${ph ? `
+ <rect x="20" y="14" width="210" height="300" fill="transparent"/>
+ ${photoImg(ph, 36, 14, 178, 300)}
+ ${ring(129, 92, 28, 4, 22, 22, 'm', 1)}
+ ${stack(129, [[140, 'dk2', 9.5, '', 'Compressore'], [153, 'dk', 11, 'v_cmp'], [165, 'dk2', 9.5, 'v_rpmn'], [186, 'dk2', 9.5, '', 'Assorbita'], [200, 'dk', 13, 'v_pin'], [220, 'dk2', 9.5, '', 'Resa'], [234, 'dk', 13, 'v_pout'], [254, 'dk2', 9.5, '', 'Produzione'], [267, 'dk', 11, 'v_pv'], [284, 'dk2', 9.5, '', 'Ritorno'], [297, 'dk', 11, 'v_rv']])}` : `
  <rect x="20" y="20" width="210" height="282" rx="28" fill="url(#hp)"/>
- ${ph ? photo(ph, 20, 20, 210, 282, 28, 'phm') : '<rect x="20" y="20" width="210" height="282" rx="28" fill="url(#gl)"/>'}
+ <rect x="20" y="20" width="210" height="282" rx="28" fill="url(#gl)"/>
  <text x="125" y="46" text-anchor="middle" class="l" style="font-size:12px" id="v_name">ecoGEO</text>
- ${ph ? glass(60, 32, 130, 20, 10) + `<circle cx="125" cy="128" r="68" fill="rgba(28,28,30,.74)"/>` + glass(32, 194, 186, 20, 10) + glass(28, 218, 194, 80, 16) : ''}${ring(125, 128, 58, 7, 47, 38, 'm')}
+ ${ring(125, 128, 58, 7, 47, 38, 'm')}
  <text x="125" y="208" text-anchor="middle" class="l" style="font-size:11.5px" id="v_rpm">–</text>
  <text x="38" y="236" class="l" style="font-size:12px">Assorbita</text><text x="38" y="258" class="v" style="font-size:19px" id="v_pin">–</text>
  <text x="212" y="236" class="l" style="font-size:12px" text-anchor="end">Resa</text><text x="212" y="258" class="v" style="font-size:19px" text-anchor="end" id="v_pout">–</text>
- <text x="125" y="288" text-anchor="middle" class="l" style="font-size:11px" id="v_prod">–</text>
+ <text x="125" y="288" text-anchor="middle" class="l" style="font-size:11px" id="v_prod">–</text>`}
 </g>
 <!-- ACS (in alto) -->
 <g class="h" data-k="dhw">
@@ -316,15 +333,26 @@ const SVG_M = (ph) => `
  <text x="110" y="488" class="l" style="font-size:11px" id="v_gpr">–</text>
 </g>
 <rect x="0" y="540" width="400" height="112" fill="url(#ea)"/>
-<path class="pipe" d="M60 302V562H24V626a12 12 0 0 0 24 0V550"/>
-<path class="pipe" d="M36 302V550H98V626a12 12 0 0 1-24 0V562"/>
+<path class="pipe" d="M60 314V562H24V626a12 12 0 0 0 24 0V550"/>
+<path class="pipe" d="M36 314V550H98V626a12 12 0 0 1-24 0V562"/>
 <path class="pipe" d="M24 562H74"/>
 <g id="gflows">
- <path class="flow" d="M60 302V562H74V626a12 12 0 0 0 24 0V550H36V302"/>
+ <path class="flow" d="M60 314V562H74V626a12 12 0 0 0 24 0V550H36V314"/>
  <path class="flow" d="M60 562H24V626a12 12 0 0 0 24 0V550"/>
 </g>
-<g class="h" data-k="gpump">${pump(60, 516, 'gp', 90)}<text x="78" y="514" class="l" style="font-size:10.5px">captazione</text><text x="78" y="528" class="l" style="font-size:10.5px" id="v_gpump">–</text></g>
+<g class="h" data-k="gpump">${pump(60, 516, 'gp', 90)}<text x="78" y="514" class="l" style="font-size:10.5px">Captazione</text><text x="78" y="528" class="l" style="font-size:10.5px" id="v_gpump">–</text></g>
 </svg>`;
+
+// simulated states for the test buttons (config: demo: true); temperatures and powers are typical values
+const DEMO = {
+  heat: { label: 'Riscaldamento', mode: 'heating', season: 'winter', pin: 560, pout: 3700, cop: 6.6, rpm: 2400, gpump: 70, ppump: 85, gret: 10.8, gsup: 7.6, prod: 29.6, pret: 25.8, bufh: 27.8, dhw: 46.5, valve: 52, sg2: 26.6 },
+  htr: { label: 'Riscaldamento + HTR', mode: 'heating_htr', htr: 1, season: 'winter', pin: 1310, pout: 4500, cop: 3.4, rpm: 3600, gpump: 80, ppump: 90, gret: 10.2, gsup: 6.4, prod: 30.2, pret: 26.1, bufh: 28.4, dhw: 53.2, valve: 50, sg2: 26.8 },
+  dhw: { label: 'ACS', mode: 'dhw', season: 'winter', pin: 1480, pout: 4900, cop: 3.3, rpm: 4200, gpump: 74, ppump: 87, gret: 10.4, gsup: 6.9, prod: 52.1, pret: 45.3, bufh: 26.2, dhw: 44.2, valve: 48, sg2: 26.0 },
+  cool: { label: 'Raffrescamento', mode: 'cooling', season: 'summer', pin: 610, pout: 3900, eer: 6.4, cop: 0, rpm: 2100, gpump: 65, ppump: 80, gret: 19.1, gsup: 22.4, prod: 16.8, pret: 19.4, bufc: 17.6, dhw: 49.1, valve: 55, sg2: 19.2 },
+  coolhtr: { label: 'Raffrescamento + HTR', mode: 'cooling', htr: 1, season: 'summer', pin: 1180, pout: 4100, eer: 3.5, cop: 0, rpm: 4300, gpump: 70, ppump: 82, gret: 20.3, gsup: 24.1, prod: 16.2, pret: 19.0, bufc: 17.9, dhw: 51.6, valve: 58, sg2: 19.0 },
+  legio: { label: 'Antilegionella', mode: 'dhw', season: 'winter', pin: 1900, pout: 5200, cop: 2.7, rpm: 6000, gpump: 85, ppump: 95, gret: 9.8, gsup: 5.6, prod: 63.0, pret: 57.5, bufh: 25.0, dhw: 60.2, valve: 46, sg2: 25.8 },
+  off: { label: 'Ferma', mode: 'off', season: 'winter', pin: 0, pout: 0, cop: 0, rpm: 0, gpump: 0, ppump: 30, gret: 13.3, gsup: 12.2, prod: 24.5, pret: 24.4, bufh: 23.4, dhw: 46.9, valve: 66.9, sg2: 24.4 }
+};
 
 class EcoforestPdcCard extends HTMLElement {
   setConfig(c) {
@@ -339,7 +367,7 @@ class EcoforestPdcCard extends HTMLElement {
 
   _ph() { return this._c.image || null; }
   _id(k) { return this._c.prefix + K[k]; }
-  _s(k) { return this._hass && this._hass.states[this._id(k)]; }
+  _s(k) { const d = this._demo && DEMO[this._demo]; if (d && k in d) return { state: String(d[k]) }; return this._hass && this._hass.states[this._id(k)]; }
   _n(k) { const s = this._s(k); const v = s ? parseFloat(s.state) : NaN; return isNaN(v) ? null : v; }
   _f(k, d = 1, u = '') { const v = this._n(k); return v == null ? '–' : num(v, d) + u; }
   _summer() { return (this._s('season') || {}).state === 'summer'; }
@@ -359,6 +387,7 @@ class EcoforestPdcCard extends HTMLElement {
         <div data-m="heat" style="--c:#eaa59d"><i></i>Riscaldamento</div>
         <div data-m="cool" style="--c:#a9c8ec"><i></i>Raffrescamento</div>
         <div data-m="off" style="--c:#e5e5ea"><i></i><span id="offl">Ferma</span></div></div>
+      ${this._c.demo ? `<div class="demo" id="demo">Prova: ${[['', 'Dati reali'], ...Object.entries(DEMO).map(([k, v]) => [k, v.label])].map(([k, l]) => `<button data-d="${k}" class="${k ? '' : 'on'}">${l}</button>`).join('')}</div>` : ''}
       <div class="alarm" id="alarm" data-k="alarm">La pompa di calore segnala un allarme. Controlla il monitor.</div>
       <div class="panel" id="panel">${SVG(this._ph())}</div>
       <div class="grp"><h4>Questo mese</h4><div class="q">
@@ -377,6 +406,9 @@ class EcoforestPdcCard extends HTMLElement {
       ev.detail = { entityId: this._id(el.dataset.k) };
       this.dispatchEvent(ev);
     });
+    const dm = $('demo');
+    if (dm) dm.addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return;
+      this._demo = b.dataset.d || null; dm.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); this.hass = this._hass; });
     $('rng').addEventListener('click', e => { const d = e.target.closest('[data-h]'); if (d) { this._hours = +d.dataset.h; this._load(true); } });
     $('prev').onclick = () => { this._end = new Date((this._end || new Date()) - this._hours * 3600e3); this._load(true); };
     $('next').onclick = () => { const n = new Date(+(this._end || new Date()) + this._hours * 3600e3); this._end = n >= new Date() ? null : n; this._load(true); };
@@ -411,7 +443,7 @@ class EcoforestPdcCard extends HTMLElement {
     this._r.querySelectorAll('#rng div').forEach(d => d.classList.toggle('on', +d.dataset.h === this._hours));
     const end = this._end || new Date(), start = new Date(end - this._hours * 3600e3);
     const f = d => d.toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-    $('rlab').textContent = this._end ? `${f(start)} – ${f(end)}` : 'in tempo reale';
+    $('rlab').textContent = this._end ? `${f(start)} – ${f(end)}` : 'In tempo reale';
     $('day').value = isoDay(end); $('day').max = isoDay(new Date());
     $('next').disabled = !this._end; $('now').style.visibility = this._end ? 'visible' : 'hidden';
   }
@@ -543,7 +575,7 @@ class EcoforestPdcCard extends HTMLElement {
     const alarm = (this._s('alarm') || {}).state === 'alarm';
     const rpm = this._n('rpm') || 0, running = rpm > 0;
     const cooling = mode === 'cooling', heat = mode === 'heating' || mode === 'heating_htr', dhw = mode === 'dhw';
-    const he = this._c.htr_entity && h.states[this._c.htr_entity];
+    const he = this._demo ? { state: DEMO[this._demo].htr ? 'on' : 'off' } : this._c.htr_entity && h.states[this._c.htr_entity];
     const htr = running && (mode === 'heating_htr' || (he && he.state === 'on'));
     const cProd = tcol(this._n('prod')), cRet = tcol(this._n('pret')), cGround = tcol(((this._n('gret') ?? 0) + (this._n('gsup') ?? 0)) / 2);
 
@@ -577,9 +609,12 @@ class EcoforestPdcCard extends HTMLElement {
     $('arc').setAttribute('stroke', loadcol(load));
     const rot = $('rot'); rot.classList.toggle('on', running);
     rot.style.setProperty('--spd', running ? Math.max(6, 36000 / rpm) + 's' : '0s');
+    T('v_cmp', running ? num(load * 100, 0) + ' %' : 'Fermo');
+    T('v_rpmn', running ? num(rpm, 0) + ' giri/min' : '');
+    T('v_pv', this._f('prod', 1, '°')); T('v_rv', this._f('pret', 1, '°'));
     T('v_rpm', running ? 'Compressore ' + num(load * 100, 0) + ' %  ·  ' + num(rpm, 0) + ' giri/min' : 'Compressore fermo');
     T('v_pin', pw(this._n('pin'))); T('v_pout', pw(this._n('pout')));
-    T('v_prod', 'Produzione ' + this._f('prod', 1, '°') + '   ·   ritorno ' + this._f('pret', 1, '°'));
+    T('v_prod', 'Produzione ' + this._f('prod', 1, '°') + '   ·   Ritorno ' + this._f('pret', 1, '°'));
 
     // produzione
     const ppv = this._n('ppump') || 0;
@@ -594,16 +629,16 @@ class EcoforestPdcCard extends HTMLElement {
     // accumulo
     const bk = summer ? 'bufc' : 'bufh', bsk = summer ? 'bufspc' : 'bufsph';
     $('g_buf').dataset.k = bk;
-    T('v_buf', this._f(bk, 1, '°')); $('v_buf').style.fill = ink(tcol(this._n(bk))); T('v_bufsp', 'setpoint ' + this._f(bsk, 1, '°'));
+    T('v_buf', this._f(bk, 1, '°')); $('v_buf').style.fill = ink(tcol(this._n(bk))); T('v_bufsp', 'Setpoint ' + this._f(bsk, 1, '°'));
     $('bl').setAttribute('fill', tcol(this._n(bk)));
     // ACS
-    T('v_dhw', this._f('dhw', 1, '°')); $('v_dhw').style.fill = ink(tcol(this._n('dhw'))); T('v_dhwsp', 'setpoint ' + this._f('dhwsp', 1, '°'));
+    T('v_dhw', this._f('dhw', 1, '°')); $('v_dhw').style.fill = ink(tcol(this._n('dhw'))); T('v_dhwsp', 'Setpoint ' + this._f('dhwsp', 1, '°'));
     $('dl').setAttribute('fill', tcol(this._n('dhw')));
     // SG2
     const valve = this._n('valve') || 0;
     T('v_sg2', this._f('sg2', 1, '°'));
-    T('v_sg2sp', 'setpoint ' + this._f(summer ? 'sg2spc' : 'sg2sph', 1, '°'));
-    T('v_valve', 'miscelatrice ' + this._f('valve', 0, ' %'));
+    T('v_sg2sp', 'Setpoint ' + this._f(summer ? 'sg2spc' : 'sg2sph', 1, '°'));
+    T('v_valve', 'Miscelatrice ' + this._f('valve', 0, ' %'));
     $('f_sg2').setAttribute('stroke', tcol(this._n('sg2'))); on('f_sg2', true);
     $('floor').setAttribute('stroke', tcol(this._n('sg2')));
 
