@@ -8,7 +8,7 @@
    max_rpm: 9000                              (facoltativo: giri massimi del compressore per l'anello)
    image: /local/ecogeo.png                   (facoltativo: foto scontornata della pompa, fa da sfondo al riquadro) */
 (() => {
-const VERSION = '0.10.0';
+const VERSION = '0.11.0';
 const K = {
   mode: 'modalita_di_lavoro', season: 'modo_stagionale', alarm: 'stato_allarme',
   pin: 'potenza_elettrica_assorbita', pout: 'potenza_utile_resa', cop: 'cop', eer: 'eer',
@@ -164,12 +164,11 @@ const SVG = (ph) => `
  <text x="150" y="84" class="v" id="v_gsup">–</text><text x="150" y="102" class="l">al terreno</text>
  <text x="28" y="134" class="l" id="v_gmeta">–</text>
 </g>
-<path class="pipe" d="M352 220H112V408a14 14 0 0 1-28 0V250"/>
-<path class="pipe" d="M352 250H232V408a14 14 0 0 1-28 0V220"/>
-<path class="pipe" d="M84 250H232"/>
-<path class="pipe" d="M112 220H204"/>
+<path class="pipe" d="M352 220H84V408a14 14 0 0 0 28 0V250"/>
+<path class="pipe" d="M204 220V408a14 14 0 0 0 28 0V250"/>
+<path class="pipe" d="M112 250H352"/>
 <g id="gflows">
- <path class="flow" d="M352 220H112V408a14 14 0 0 1-28 0V250H352"/>
+ <path class="flow" d="M352 220H84V408a14 14 0 0 0 28 0V250H352"/>
  <path class="flow" d="M204 220V408a14 14 0 0 0 28 0V250"/>
 </g>
 <g class="h" data-k="gpump">${pump(300, 220, 'gp', 180)}<text x="300" y="184" text-anchor="middle" class="l" style="font-size:12px">captazione</text><text x="300" y="200" text-anchor="middle" class="l" id="v_gpump">–</text></g>
@@ -186,26 +185,26 @@ const SVG = (ph) => `
  <text x="477" y="378" text-anchor="middle" class="l" id="v_prod">–</text>
 </g>
 
-<!-- produzione: pompa + valvola 3 vie (ACS in alto / accumulo in basso) -->
-<path class="pipe" d="M602 120H700"/>
-<path class="pipe" d="M700 120V76H742"/>
-<path class="pipe" d="M700 120V282H742"/>
-<path class="pipe" d="M742 160H660V170H602" opacity=".55"/>
-<path class="pipe" d="M742 360H660V170" opacity=".55"/>
-<path class="pipe" d="M602 236H720V76" opacity=".8"/>
-<path class="flow" id="f_main" d="M602 120H700"/>
-<path class="flow" id="f_dhw" d="M700 120V76H742"/>
-<path class="flow" id="f_buf" d="M700 120V282H742"/>
-<path class="flow" id="f_htr" d="M602 236H720V76H742"/>
-<path class="flow" id="f_dhwr" d="M742 160H660V170H602" opacity=".6"/>
-<path class="flow" id="f_bufr" d="M742 360H660V170H602" opacity=".6"/>
-<g class="h" data-k="ppump">${pump(640, 120, 'pp')}<text x="640" y="88" text-anchor="middle" class="l" style="font-size:12px">produzione</text><text x="640" y="104" text-anchor="middle" class="l" id="v_ppump">–</text></g>
+<!-- produzione: HTR in alto, mandata al centro, ritorni in basso -->
+<path class="pipe" d="M602 76H742" opacity=".8"/>
+<path class="pipe" d="M602 140H700"/>
+<path class="pipe" d="M700 140V76"/>
+<path class="pipe" d="M700 140V282H742"/>
+<path class="pipe" d="M742 160H660V204H602" opacity=".55"/>
+<path class="pipe" d="M742 360H660V204" opacity=".55"/>
+<path class="flow" id="f_htr" d="M602 76H742"/>
+<path class="flow" id="f_main" d="M602 140H700"/>
+<path class="flow" id="f_dhw" d="M700 140V76H742"/>
+<path class="flow" id="f_buf" d="M700 140V282H742"/>
+<path class="flow" id="f_dhwr" d="M742 160H660V204H602" opacity=".6"/>
+<path class="flow" id="f_bufr" d="M742 360H660V204H602" opacity=".6"/>
+<g class="h" data-k="ppump">${pump(640, 140, 'pp')}<text x="640" y="106" text-anchor="middle" class="l" style="font-size:12px">produzione</text><text x="640" y="121" text-anchor="middle" class="l" id="v_ppump">–</text></g>
 <g>
- <circle cx="700" cy="120" r="11" fill="#2c2c2e" stroke="#48484a" stroke-width="1.5"/>
- <path id="v3dn" d="M700 120L694 110H706Z" fill="#636366"/>
- <path id="v3up" d="M700 120L694 130H706Z" fill="#636366"/>
+ <circle cx="700" cy="140" r="11" fill="#2c2c2e" stroke="#48484a" stroke-width="1.5"/>
+ <path id="v3dn" d="M700 140L694 130H706Z" fill="#636366"/>
+ <path id="v3up" d="M700 140L694 150H706Z" fill="#636366"/>
 </g>
-<text x="614" y="228" class="l" style="font-size:11px" id="t_htr">HTR</text>
+<text x="614" y="68" class="l" style="font-size:11px" id="t_htr">HTR</text>
 <path class="pipe" d="M800 282H852"/>
 <path class="flow" id="f_sg2" d="M820 282H852"/>
 <!-- ACS con serpentino (in alto) -->
@@ -248,23 +247,23 @@ const SVG_M = (ph) => `
  <clipPath id="cd"><rect x="300" y="20" width="70" height="100" rx="22"/></clipPath>
  <clipPath id="cb"><rect x="300" y="166" width="70" height="120" rx="22"/></clipPath>
 </defs>
-<!-- produzione -->
-<path class="pipe" d="M230 70H276"/>
-<path class="pipe" d="M276 70V46H300"/>
-<path class="pipe" d="M276 70V194H300"/>
-<path class="pipe" d="M300 96H262V124H230" opacity=".55"/>
-<path class="pipe" d="M300 256H262V124" opacity=".55"/>
-<path class="pipe" d="M230 150H288V46" opacity=".8"/>
-<path class="flow" id="f_main" d="M230 70H276"/>
-<path class="flow" id="f_dhw" d="M276 70V46H300"/>
-<path class="flow" id="f_buf" d="M276 70V194H300"/>
-<path class="flow" id="f_htr" d="M230 150H288V46H300"/>
-<path class="flow" id="f_dhwr" d="M300 96H262V124H230" opacity=".6"/>
-<path class="flow" id="f_bufr" d="M300 256H262V124H230" opacity=".6"/>
-<g class="h" data-k="ppump">${pump(250, 70, 'pp')}<text x="252" y="96" text-anchor="middle" class="l" style="font-size:9.5px">produzione</text><text x="252" y="108" text-anchor="middle" class="l" style="font-size:10px" id="v_ppump">–</text></g>
-<g><circle cx="276" cy="70" r="9" fill="#2c2c2e" stroke="#48484a" stroke-width="1.5"/>
- <path id="v3dn" d="M276 70L271 62H281Z" fill="#636366"/><path id="v3up" d="M276 70L271 78H281Z" fill="#636366"/></g>
-<text x="236" y="144" class="l" style="font-size:10.5px" id="t_htr">HTR</text>
+<!-- produzione: HTR in alto, mandata al centro, ritorni in basso -->
+<path class="pipe" d="M230 46H300" opacity=".8"/>
+<path class="pipe" d="M230 80H276"/>
+<path class="pipe" d="M276 80V46"/>
+<path class="pipe" d="M276 80V194H300"/>
+<path class="pipe" d="M300 96H262V132H230" opacity=".55"/>
+<path class="pipe" d="M300 256H262V132" opacity=".55"/>
+<path class="flow" id="f_htr" d="M230 46H300"/>
+<path class="flow" id="f_main" d="M230 80H276"/>
+<path class="flow" id="f_dhw" d="M276 80V46H300"/>
+<path class="flow" id="f_buf" d="M276 80V194H300"/>
+<path class="flow" id="f_dhwr" d="M300 96H262V132H230" opacity=".6"/>
+<path class="flow" id="f_bufr" d="M300 256H262V132H230" opacity=".6"/>
+<g class="h" data-k="ppump">${pump(250, 80, 'pp')}<text x="236" y="106" class="l" style="font-size:9.5px">produzione</text><text x="236" y="118" class="l" style="font-size:10px" id="v_ppump">–</text></g>
+<g><circle cx="276" cy="80" r="9" fill="#2c2c2e" stroke="#48484a" stroke-width="1.5"/>
+ <path id="v3dn" d="M276 80L271 72H281Z" fill="#636366"/><path id="v3up" d="M276 80L271 88H281Z" fill="#636366"/></g>
+<text x="236" y="40" class="l" style="font-size:10.5px" id="t_htr">HTR</text>
 <!-- radiante (collegato all'accumulo) -->
 <path class="pipe" d="M370 226H392V350H380"/>
 <path class="flow" id="f_sg2" d="M370 226H392V350H380"/>
@@ -457,7 +456,15 @@ class EcoforestPdcCard extends HTMLElement {
       const lab = long ? d.toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric' }) + ' ' + two(d.getHours()) + 'h' : two(d.getHours()) + ':' + two(d.getMinutes());
       g += `<text x="${x(t)}" y="${H - 3}" text-anchor="${i === 0 ? 'start' : i === 4 ? 'end' : 'middle'}">${lab}</text>`; }
     const summer = this._summer(), cols = [], modes = h.d.mode || [];
-    const modeAt = t => { let m = null; for (const p of modes) { if (p[0] <= t) m = p[1]; else break; } return m; };
+    const ACT = ['heating', 'heating_htr', 'dhw', 'cooling'];
+    // mode actually producing at t: off/starting take the next active mode (the one being started), else the last one
+    const modeAt = t => {
+      let i = -1; for (let j = 0; j < modes.length; j++) { if (modes[j][0] <= t) i = j; else break; }
+      if (i >= 0 && ACT.includes(modes[i][1])) return modes[i][1];
+      for (let j = i + 1; j < modes.length; j++) if (ACT.includes(modes[j][1])) return modes[j][1];
+      for (let j = i; j >= 0; j--) if (ACT.includes(modes[j][1])) return modes[j][1];
+      return null;
+    };
     this._modeAt = modeAt;
     for (let [k, , col] of series) {
       cols.push(col);
@@ -469,16 +476,18 @@ class EcoforestPdcCard extends HTMLElement {
       if (k === 'pout') {
         // split at every point and every mode change, colour each piece by the mode in force
         const cuts = [...new Set([...pts.map(p => p[0]), ...modes.map(p => p[0]).filter(t => t > pts[0][0] && t < h.t1)])].sort((a, b) => a - b);
-        let vi = 0, prevY = null;
+        let vi = 0, prev = null;
         for (let c = 0; c < cuts.length - 1; c++) {
           const ta = cuts[c], tb = cuts[c + 1];
           while (vi + 1 < pts.length && pts[vi + 1][0] <= ta) vi++;
           const v = pts[vi][1], xa = Math.max(L, x(ta)), xb = Math.max(L, x(tb)), yy = y(v);
-          const cc = modeAt(ta) === 'cooling' ? C.blue : C.red;
-          if (xb <= xa) { prevY = yy; continue; }
-          if (v > 0) g += `<rect x="${xa}" y="${yy}" width="${xb - xa}" height="${y(0) - yy}" fill="${cc}" opacity=".14"/>`;
-          g += `<path d="M${xa} ${prevY ?? yy}V${yy}H${xb}" fill="none" stroke="${cc}" stroke-width="1.6"/>`;
-          prevY = yy;
+          const cc = v > 0 ? (modeAt(ta) === 'cooling' ? C.blue : C.red) : '#48484a';
+          if (prev && prev.yy !== yy) g += `<path d="M${xa} ${prev.yy}V${yy}" stroke="${prev.v > v ? prev.cc : cc}" stroke-width="1.6"/>`;
+          if (xb > xa) {
+            if (v > 0) g += `<rect x="${xa}" y="${yy}" width="${xb - xa}" height="${y(0) - yy}" fill="${cc}" opacity=".14"/>`;
+            g += `<path d="M${xa} ${yy}H${xb}" stroke="${cc}" stroke-width="1.6"/>`;
+          }
+          prev = { yy, v, cc };
         }
         continue;
       }
