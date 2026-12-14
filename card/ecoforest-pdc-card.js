@@ -9,7 +9,7 @@
    image: /local/ecogeo.png                   (facoltativo: foto scontornata della pompa, fa da sfondo al riquadro)
    demo: true                                 (facoltativo: tasti per simulare le modalità) */
 (() => {
-const VERSION = '0.12.0';
+const VERSION = '0.13.0';
 const K = {
   mode: 'modalita_di_lavoro', season: 'modo_stagionale', alarm: 'stato_allarme',
   pin: 'potenza_elettrica_assorbita', pout: 'potenza_utile_resa', cop: 'cop', eer: 'eer',
@@ -86,8 +86,9 @@ ha-card{display:block;overflow:hidden;background:#000;color:#f5f5f7;border:none;
 svg{display:block;width:100%;height:auto}
 svg text{font-family:var(--f);fill:#f5f5f7}
 .l{font-size:13px;fill:var(--mut)}
-.dk{fill:#1c1c1e;font-weight:500}
-.dk2{fill:#6e6e73}
+.gl{fill:rgba(235,235,245,.6)}
+.gv{fill:#fff;font-weight:600;letter-spacing:-.2px}
+.vm{fill:#f5f5f7;font-size:13px;font-weight:600}
 .demo{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px;font-size:12.5px;color:var(--mut)}
 .demo button{font:500 12.5px var(--f);color:#f5f5f7;background:var(--g1);border:0;border-radius:999px;padding:7px 12px;cursor:pointer}
 .demo button.on{background:#f5f5f7;color:#1c1c1e}
@@ -146,8 +147,8 @@ const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const ring = (cx, cy, r, sw, r2, fs, sz, lt) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${lt ? '#d8d8dc' : '#3a3a3c'}" stroke-width="${sw}"/>
  <circle id="arc" cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#8fc79a" stroke-width="${sw}" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100" transform="rotate(135 ${cx} ${cy})" style="transition:stroke-dasharray .8s,stroke .8s"/>
  <g id="rot" class="rot"><circle cx="${cx}" cy="${cy}" r="${r2}" fill="none" stroke="${lt ? '#b8b8bd' : '#48484a'}" stroke-width="1" stroke-dasharray="1 9"/></g>
- <text x="${cx}" y="${cy + fs * .2}" text-anchor="middle" class="${lt ? 'dk' : ''}" style="font-size:${fs}px;font-weight:300;letter-spacing:-1px" id="v_cop">–</text>
- <text x="${cx}" y="${cy + fs * .2 + (sz === 'l' ? 18 : 12)}" text-anchor="middle" class="${lt ? 'dk2' : 'l'}" style="font-size:${sz === 'l' ? 12 : 9}px" id="v_copl">COP</text>`;
+ <text x="${cx}" y="${cy + fs * .2}" text-anchor="middle" style="font-size:${fs}px;font-weight:300;letter-spacing:-1px" id="v_cop">–</text>
+ <text x="${cx}" y="${cy + fs * .2 + Math.max(11, fs * .55)}" text-anchor="middle" class="l" style="font-size:${Math.max(9, Math.min(13, fs * .32))}px" id="v_copl">COP</text>`;
 const photoImg = (url, x, y, w, h) => `<image href="${esc(url)}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet"/>`;
 // text column on the white front, left of the logo; rows = [label, id, value font size]
 const stack = (cx, rows) => rows.map(([y, cls, fs, id, txt]) => `<text x="${cx}" y="${y}" text-anchor="middle" class="${cls}" style="font-size:${fs}px"${id ? ` id="${id}"` : ''}>${txt || '–'}</text>`).join('');
@@ -180,14 +181,15 @@ const SVG = (ph) => `
  <path class="flow" d="M352 220H84V408a14 14 0 0 0 28 0V250H352"/>
  <path class="flow" d="M204 220V408a14 14 0 0 0 28 0V250"/>
 </g>
-<g class="h" data-k="gpump">${pump(300, 220, 'gp', 180)}<text x="300" y="184" text-anchor="middle" class="l" style="font-size:12px">Captazione</text><text x="300" y="200" text-anchor="middle" class="l" id="v_gpump">–</text></g>
+<g class="h" data-k="gpump">${pump(300, 220, 'gp', 180)}<text x="300" y="182" text-anchor="middle" class="l">Captazione</text><text x="300" y="199" text-anchor="middle" class="vm" id="v_gpump">–</text></g>
 
 <!-- pompa di calore -->
 <g class="h" data-k="pin">${ph ? `
  <rect x="352" y="16" width="250" height="404" fill="transparent"/>
  ${photoImg(ph, 358, 16, 239, 404)}
- ${ring(483, 126, 40, 6, 32, 30, 'l', 1)}
- ${stack(483, [[180, 'dk2', 11, '', 'Compressore'], [196, 'dk', 13, 'v_cmp'], [210, 'dk2', 11, 'v_rpmn'], [236, 'dk2', 11, '', 'Assorbita'], [254, 'dk', 17, 'v_pin'], [278, 'dk2', 11, '', 'Resa'], [296, 'dk', 17, 'v_pout'], [322, 'dk2', 11, '', 'Produzione'], [339, 'dk', 14, 'v_pv'], [362, 'dk2', 11, '', 'Ritorno'], [379, 'dk', 14, 'v_rv']])}` : `
+ <rect x="429" y="78" width="108" height="320" rx="20" fill="rgba(44,44,46,.78)" stroke="rgba(255,255,255,.08)"/>
+ ${ring(483, 128, 36, 5, 29, 26, 'l')}
+ ${stack(483, [[190, 'gl', 11, '', 'Compressore'], [207, 'gv', 15, 'v_cmp'], [222, 'gl', 11, 'v_rpmn'], [246, 'gl', 11, '', 'Assorbita'], [263, 'gv', 15, 'v_pin'], [285, 'gl', 11, '', 'Resa'], [302, 'gv', 15, 'v_pout'], [324, 'gl', 11, '', 'Produzione'], [341, 'gv', 15, 'v_pv'], [362, 'gl', 11, '', 'Ritorno'], [379, 'gv', 15, 'v_rv']])}` : `
  <rect x="352" y="28" width="250" height="374" rx="30" fill="url(#hp)"/>
  <rect x="352" y="28" width="250" height="374" rx="30" fill="url(#gl)"/>
  <text x="477" y="60" text-anchor="middle" class="l" id="v_name">ecoGEO</text>
@@ -209,9 +211,10 @@ const SVG = (ph) => `
 <path class="flow" id="f_main" d="M602 140H700"/>
 <path class="flow" id="f_dhw" d="M700 140V76H742"/>
 <path class="flow" id="f_buf" d="M700 140V282H742"/>
-<path class="flow" id="f_dhwr" d="M742 160H660V204H602" opacity=".6"/>
-<path class="flow" id="f_bufr" d="M742 360H660V204H602" opacity=".6"/>
-<g class="h" data-k="ppump">${pump(640, 140, 'pp')}<text x="640" y="106" text-anchor="middle" class="l" style="font-size:12px">Produzione</text><text x="640" y="121" text-anchor="middle" class="l" id="v_ppump">–</text></g>
+<path class="flow" id="f_dhwr" d="M742 160H660V204" opacity=".6"/>
+<path class="flow" id="f_bufr" d="M742 360H660V204" opacity=".6"/>
+<path class="flow" id="f_ret" d="M660 204H602" opacity=".6"/>
+<g class="h" data-k="ppump">${pump(640, 140, 'pp')}<text x="640" y="104" text-anchor="middle" class="l">Produzione</text><text x="640" y="121" text-anchor="middle" class="vm" id="v_ppump">–</text></g>
 <g>
  <circle cx="700" cy="140" r="11" fill="#2c2c2e" stroke="#48484a" stroke-width="1.5"/>
  <path id="v3dn" d="M700 140L694 130H706Z" fill="#636366"/>
@@ -271,9 +274,10 @@ const SVG_M = (ph) => `
 <path class="flow" id="f_main" d="M212 80H276"/>
 <path class="flow" id="f_dhw" d="M276 80V46H300"/>
 <path class="flow" id="f_buf" d="M276 80V194H300"/>
-<path class="flow" id="f_dhwr" d="M300 96H262V132H212" opacity=".6"/>
-<path class="flow" id="f_bufr" d="M300 256H262V132H212" opacity=".6"/>
-<g class="h" data-k="ppump">${pump(250, 80, 'pp')}<text x="236" y="106" class="l" style="font-size:9.5px">Produzione</text><text x="236" y="118" class="l" style="font-size:10px" id="v_ppump">–</text></g>
+<path class="flow" id="f_dhwr" d="M300 96H262V132" opacity=".6"/>
+<path class="flow" id="f_bufr" d="M300 256H262V132" opacity=".6"/>
+<path class="flow" id="f_ret" d="M262 132H212" opacity=".6"/>
+<g class="h" data-k="ppump">${pump(250, 80, 'pp')}<text x="236" y="106" class="l" style="font-size:10px">Produzione</text><text x="236" y="119" class="vm" style="font-size:11px" id="v_ppump">–</text></g>
 <g><circle cx="276" cy="80" r="9" fill="#2c2c2e" stroke="#48484a" stroke-width="1.5"/>
  <path id="v3dn" d="M276 80L271 72H281Z" fill="#636366"/><path id="v3up" d="M276 80L271 88H281Z" fill="#636366"/></g>
 <text x="236" y="40" class="l" style="font-size:10.5px" id="t_htr">HTR</text>
@@ -284,8 +288,9 @@ const SVG_M = (ph) => `
 <g class="h" data-k="pin">${ph ? `
  <rect x="20" y="14" width="210" height="300" fill="transparent"/>
  ${photoImg(ph, 36, 14, 178, 300)}
- ${ring(129, 92, 28, 4, 22, 22, 'm', 1)}
- ${stack(129, [[140, 'dk2', 9.5, '', 'Compressore'], [153, 'dk', 11, 'v_cmp'], [165, 'dk2', 9.5, 'v_rpmn'], [186, 'dk2', 9.5, '', 'Assorbita'], [200, 'dk', 13, 'v_pin'], [220, 'dk2', 9.5, '', 'Resa'], [234, 'dk', 13, 'v_pout'], [254, 'dk2', 9.5, '', 'Produzione'], [267, 'dk', 11, 'v_pv'], [284, 'dk2', 9.5, '', 'Ritorno'], [297, 'dk', 11, 'v_rv']])}` : `
+ <rect x="91" y="54" width="76" height="254" rx="16" fill="rgba(44,44,46,.78)" stroke="rgba(255,255,255,.08)"/>
+ ${ring(129, 90, 24, 4, 19, 18, 'm')}
+ ${stack(129, [[132, 'gl', 9, '', 'Compressore'], [145, 'gv', 12, 'v_cmp'], [157, 'gl', 9, 'v_rpmn'], [178, 'gl', 9, '', 'Assorbita'], [191, 'gv', 12, 'v_pin'], [211, 'gl', 9, '', 'Resa'], [224, 'gv', 12, 'v_pout'], [245, 'gl', 9, '', 'Produzione'], [258, 'gv', 12, 'v_pv'], [279, 'gl', 9, '', 'Ritorno'], [292, 'gv', 12, 'v_rv']])}` : `
  <rect x="20" y="20" width="210" height="282" rx="28" fill="url(#hp)"/>
  <rect x="20" y="20" width="210" height="282" rx="28" fill="url(#gl)"/>
  <text x="125" y="46" text-anchor="middle" class="l" style="font-size:12px" id="v_name">ecoGEO</text>
@@ -340,7 +345,7 @@ const SVG_M = (ph) => `
  <path class="flow" d="M60 314V562H74V626a12 12 0 0 0 24 0V550H36V314"/>
  <path class="flow" d="M60 562H24V626a12 12 0 0 0 24 0V550"/>
 </g>
-<g class="h" data-k="gpump">${pump(60, 516, 'gp', 90)}<text x="78" y="514" class="l" style="font-size:10.5px">Captazione</text><text x="78" y="528" class="l" style="font-size:10.5px" id="v_gpump">–</text></g>
+<g class="h" data-k="gpump">${pump(60, 516, 'gp', 90)}<text x="78" y="514" class="l" style="font-size:10.5px">Captazione</text><text x="78" y="528" class="vm" style="font-size:11.5px" id="v_gpump">–</text></g>
 </svg>`;
 
 // simulated states for the test buttons (config: demo: true); temperatures and powers are typical values
@@ -621,9 +626,9 @@ class EcoforestPdcCard extends HTMLElement {
     T('v_ppump', num(ppv, 0) + ' %');
     $('pp').querySelector('.pumptri').setAttribute('fill', ppv > 0 ? cProd : '#636366');
     const toBuf = running && (heat || cooling), toDhw = running && dhw;
-    ['f_main', 'f_buf', 'f_dhw'].forEach(i => $(i).setAttribute('stroke', cProd)); ['f_bufr', 'f_dhwr'].forEach(i => $(i).setAttribute('stroke', cRet));
+    ['f_main', 'f_buf', 'f_dhw'].forEach(i => $(i).setAttribute('stroke', cProd)); ['f_bufr', 'f_dhwr', 'f_ret'].forEach(i => $(i).setAttribute('stroke', cRet));
     $('f_htr').setAttribute('stroke', tcol(Math.max(this._n('dhw') ?? 0, this._n('prod') ?? 0)));
-    on('f_main', toBuf || toDhw); on('f_buf', toBuf); on('f_bufr', toBuf); on('f_dhw', toDhw); on('f_dhwr', toDhw || htr);
+    on('f_main', toBuf || toDhw); on('f_buf', toBuf); on('f_bufr', toBuf); on('f_dhw', toDhw); on('f_dhwr', toDhw || htr); on('f_ret', toBuf || toDhw || htr);
     $('v3up').setAttribute('fill', toBuf ? cProd : '#636366'); $('v3dn').setAttribute('fill', toDhw ? cProd : '#636366');
 
     // accumulo
