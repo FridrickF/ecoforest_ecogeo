@@ -10,7 +10,7 @@
    demo: true                                 (facoltativo: tasti per simulare le modalità)
    theme: auto | dark | light                 (facoltativo: di default segue il tema di Home Assistant) */
 (() => {
-const VERSION = '0.16.1';
+const VERSION = '0.16.2';
 const K = {
   mode: 'modalita_di_lavoro', season: 'modo_stagionale', alarm: 'stato_allarme',
   pin: 'potenza_elettrica_assorbita', pout: 'potenza_utile_resa', cop: 'cop', eer: 'eer',
@@ -138,6 +138,13 @@ svg text{font-family:var(--f);fill:var(--tx)}
 .mob .seg#seg div{font-size:14px;padding:10px 6px}
 .mob{padding:16px}
 .mob .hd h2{font-size:24px}
+.mob .hd{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 6px;align-items:center}
+.mob .hd .t{grid-row:1/3;grid-column:1;margin:0}
+.mob .hd .wx{grid-row:1;grid-column:2/4;justify-self:end;text-align:right}
+.mob .hd .chip{grid-row:2;font-size:12px;padding:5px 10px}
+.mob .hd .chip.htr{grid-column:2}
+.mob .hd #season{grid-column:3}
+.mob .hd p{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #rlab{white-space:nowrap}
 .mob .q small{white-space:normal;line-height:1.25;flex:1}
 .mob .q div{display:flex;flex-direction:column}
