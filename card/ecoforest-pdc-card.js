@@ -9,7 +9,7 @@
    image: /local/ecogeo.png                   (facoltativo: foto scontornata della pompa, fa da sfondo al riquadro)
    demo: true                                 (facoltativo: tasti per simulare le modalità) */
 (() => {
-const VERSION = '0.15.0';
+const VERSION = '0.15.1';
 const K = {
   mode: 'modalita_di_lavoro', season: 'modo_stagionale', alarm: 'stato_allarme',
   pin: 'potenza_elettrica_assorbita', pout: 'potenza_utile_resa', cop: 'cop', eer: 'eer',
@@ -188,9 +188,9 @@ const SVG = (ph) => `
 <g class="h" data-k="pin">${ph ? `
  <rect x="352" y="16" width="250" height="404" fill="transparent"/>
  ${photoImg(ph, 358, 16, 239, 404)}
- <rect x="388" y="78" width="108" height="320" rx="20" fill="rgba(44,44,46,.55)" stroke="rgba(255,255,255,.1)"/>
- ${ring(442, 128, 36, 5, 29, 26, 'l')}
- ${stack(442, [[190, 'gl', 11, '', 'Compressore'], [207, 'gv', 15, 'v_cmp'], [222, 'gl', 11, 'v_rpmn'], [246, 'gl', 11, '', 'Assorbita'], [263, 'gv', 15, 'v_pin'], [285, 'gl', 11, '', 'Resa'], [302, 'gv', 15, 'v_pout'], [324, 'gl', 11, '', 'Produzione'], [341, 'gv', 15, 'v_pv'], [362, 'gl', 11, '', 'Ritorno'], [379, 'gv', 15, 'v_rv']])}` : `
+ <rect x="383.7" y="78" width="108" height="320" rx="20" fill="rgba(44,44,46,.55)" stroke="rgba(255,255,255,.1)"/>
+ ${ring(437.7, 128, 36, 5, 29, 26, 'l')}
+ ${stack(437.7, [[190, 'gl', 11, '', 'Compressore'], [207, 'gv', 15, 'v_cmp'], [222, 'gl', 11, 'v_rpmn'], [246, 'gl', 11, '', 'Assorbita'], [263, 'gv', 15, 'v_pin'], [285, 'gl', 11, '', 'Resa'], [302, 'gv', 15, 'v_pout'], [324, 'gl', 11, '', 'Produzione'], [341, 'gv', 15, 'v_pv'], [362, 'gl', 11, '', 'Ritorno'], [379, 'gv', 15, 'v_rv']])}` : `
  <rect x="352" y="28" width="250" height="374" rx="30" fill="url(#hp)"/>
  <rect x="352" y="28" width="250" height="374" rx="30" fill="url(#gl)"/>
  <text x="477" y="60" text-anchor="middle" class="l" id="v_name">ecoGEO</text>
@@ -293,9 +293,9 @@ const SVG_M = (ph) => `
 <g class="h" data-k="pin">${ph ? `
  <rect x="20" y="14" width="210" height="300" fill="transparent"/>
  ${photoImg(ph, 36, 14, 178, 300)}
- <rect x="60" y="54" width="76" height="254" rx="16" fill="rgba(44,44,46,.55)" stroke="rgba(255,255,255,.1)"/>
- ${ring(98, 90, 24, 4, 19, 18, 'm')}
- ${stack(98, [[132, 'gl', 9, '', 'Compressore'], [145, 'gv', 12, 'v_cmp'], [157, 'gl', 9, 'v_rpmn'], [178, 'gl', 9, '', 'Assorbita'], [191, 'gv', 12, 'v_pin'], [211, 'gl', 9, '', 'Resa'], [224, 'gv', 12, 'v_pout'], [245, 'gl', 9, '', 'Produzione'], [258, 'gv', 12, 'v_pv'], [279, 'gl', 9, '', 'Ritorno'], [292, 'gv', 12, 'v_rv']])}` : `
+ <rect x="57.4" y="54" width="76" height="254" rx="16" fill="rgba(44,44,46,.55)" stroke="rgba(255,255,255,.1)"/>
+ ${ring(95.4, 90, 24, 4, 19, 18, 'm')}
+ ${stack(95.4, [[132, 'gl', 9, '', 'Compressore'], [145, 'gv', 12, 'v_cmp'], [157, 'gl', 9, 'v_rpmn'], [178, 'gl', 9, '', 'Assorbita'], [191, 'gv', 12, 'v_pin'], [211, 'gl', 9, '', 'Resa'], [224, 'gv', 12, 'v_pout'], [245, 'gl', 9, '', 'Produzione'], [258, 'gv', 12, 'v_pv'], [279, 'gl', 9, '', 'Ritorno'], [292, 'gv', 12, 'v_rv']])}` : `
  <rect x="20" y="20" width="210" height="282" rx="28" fill="url(#hp)"/>
  <rect x="20" y="20" width="210" height="282" rx="28" fill="url(#gl)"/>
  <text x="125" y="46" text-anchor="middle" class="l" style="font-size:12px" id="v_name">ecoGEO</text>
