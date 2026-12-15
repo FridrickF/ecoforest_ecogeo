@@ -10,7 +10,7 @@
    demo: true                                 (facoltativo: tasti per simulare le modalità)
    theme: auto | dark | light                 (facoltativo: di default segue il tema di Home Assistant) */
 (() => {
-const VERSION = '0.17.0';
+const VERSION = '0.18.0';
 const K = {
   mode: 'modalita_di_lavoro', season: 'modo_stagionale', alarm: 'stato_allarme',
   pin: 'potenza_elettrica_assorbita', pout: 'potenza_utile_resa', cop: 'cop', eer: 'eer',
@@ -727,4 +727,131 @@ window.customCards = window.customCards || [];
 if (!window.customCards.some(c => c.type === 'ecoforest-pdc-card'))
   window.customCards.push({ type: 'ecoforest-pdc-card', name: 'Ecoforest – pompa di calore', description: 'Schema animato e grafici della pompa di calore Ecoforest ecoGEO' });
 console.info('%c ECOFOREST-PDC-CARD %c ' + VERSION, 'background:#30d158;color:#000', 'color:#30d158');
+
+/* ---------- Ecoforest – elenco dettagli (stile Impostazioni di iPhone) ----------
+   type: custom:ecoforest-pdc-list
+   title / subtitle / theme: auto|dark|light / columns (default 3)
+   sections:
+     - title: Adesso
+       rows:
+         - entity: sensor....        name: ...   icon: mdi:...
+           tint: temp | load | <colore>     spark: true     (mini grafico 24 ore)
+           when: { entity: sensor..., state: summer }  oppure  { ..., state_not: summer }
+         - name: Δt sonde   diff: [sensor.a, sensor.b]   unit: K   icon: mdi:delta     */
+const LCSS = `
+:host{display:block;max-width:1180px;margin:0 auto;--f:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Inter","Helvetica Neue",Roboto,sans-serif}
+ha-card{--bg:#000;--tx:#f5f5f7;--g1:#1c1c1e;--g2:#2c2c2e;--sep:rgba(84,84,88,.6);--mut:#8e8e93;--hov:#2c2c2e}
+ha-card.light{--bg:#f2f2f7;--tx:#1c1c1e;--g1:#fff;--g2:#e5e5ea;--sep:rgba(60,60,67,.18);--mut:#6e6e73;--hov:#e5e5ea}
+ha-card{display:block;background:var(--bg);color:var(--tx);border:none;border-radius:28px;font-family:var(--f);padding:22px;-webkit-font-smoothing:antialiased;letter-spacing:-.1px}
+.hd{margin:0 4px 18px}
+.hd h2{margin:0;font-size:28px;font-weight:700;letter-spacing:-.5px}
+.hd p{margin:2px 0 0;color:var(--mut);font-size:14px}
+.cols{column-count:var(--cols,3);column-gap:16px}
+.sec{break-inside:avoid;margin-bottom:22px}
+.sec h3{margin:0 16px 7px;font-size:13px;font-weight:500;color:var(--mut);text-transform:uppercase;letter-spacing:.2px}
+.grp{background:var(--g1);border-radius:14px;overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 14px;cursor:pointer;position:relative;transition:background .15s}
+.row:hover{background:var(--hov)}
+.row:not(.first)::before{content:"";position:absolute;top:0;left:56px;right:0;border-top:.5px solid var(--sep)}
+.ic{flex:none;width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:#fff;--mdc-icon-size:18px}
+.nm{flex:1;min-width:0;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp{flex:none;width:64px;height:22px}
+.sp path{fill:none;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+.vl{flex:none;font-size:15px;color:var(--mut);font-variant-numeric:tabular-nums;text-align:right;max-width:45%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch{color:var(--mut);opacity:.5;font-size:17px;margin-left:-4px}
+@media (max-width:1000px){.cols{column-count:min(var(--cols,3),2)}}
+@media (max-width:640px){.cols{column-count:1}ha-card{padding:18px 12px}.hd h2{font-size:26px}.sp{width:44px}.row{gap:10px;padding:0 12px}.row:not(.first)::before{left:52px}}
+`;
+const TINT = { power: C.yellow, heat: C.red, cool: C.blue, pump: '#7fa3d9', pressure: '#8e8e93', ground: C.ground, info: '#8e8e93', alarm: '#d6837c', mode: C.purple, energy: C.green, valve: '#86c4cf', clock: '#a3a3a8' };
+class EcoforestPdcList extends HTMLElement {
+  setConfig(c) { this._c = Object.assign({ title: 'Dettagli', subtitle: 'Ecoforest ecoGEO 1-9 HTR', columns: 3, sections: [] }, c); this._built = false; if (this._hass) this.hass = this._hass; }
+  getCardSize() { return 12; }
+  connectedCallback() { this._tm = setInterval(() => this._spark(true), 300e3); }
+  disconnectedCallback() { clearInterval(this._tm); }
+  _rows() { return this._c.sections.flatMap(s => s.rows || []); }
+  _build() {
+    const r = this.shadowRoot || this.attachShadow({ mode: 'open' });
+    let html = `<style>${LCSS}</style><ha-card style="--cols:${this._c.columns}"><div class="hd"><h2>${esc(this._c.title)}</h2>${this._c.subtitle ? `<p>${esc(this._c.subtitle)}</p>` : ''}</div><div class="cols">`;
+    this._c.sections.forEach((s, i) => {
+      html += `<div class="sec" data-s="${i}"><h3>${esc(s.title || '')}</h3><div class="grp">`;
+      (s.rows || []).forEach((w, j) => {
+        html += `<div class="row" data-r="${i}.${j}"><div class="ic"><ha-icon icon="${esc(w.icon || 'mdi:circle-small')}"></ha-icon></div><div class="nm">${esc(w.name || '')}</div>${w.spark ? '<svg class="sp" viewBox="0 0 64 22" preserveAspectRatio="none"><path/></svg>' : ''}<div class="vl">–</div><div class="ch">›</div></div>`;
+      });
+      html += `</div></div>`;
+    });
+    r.innerHTML = html + `</div></ha-card>`;
+    r.querySelectorAll('.row').forEach(el => el.onclick = () => {
+      const [i, j] = el.dataset.r.split('.').map(Number), w = this._c.sections[i].rows[j], id = w.entity || (w.diff && w.diff[0]);
+      if (id) this.dispatchEvent(new CustomEvent('hass-more-info', { bubbles: true, composed: true, detail: { entityId: id } }));
+    });
+    this._r = r; this._built = true; this._sig = null;
+  }
+  _num(id) { const e = this._hass.states[id]; const v = e ? parseFloat(e.state) : NaN; return isNaN(v) ? null : v; }
+  _fmt(w) {
+    const h = this._hass;
+    if (w.diff) { const a = this._num(w.diff[0]), b = this._num(w.diff[1]); return a == null || b == null ? '–' : num(Math.abs(b - a), 1) + ' ' + (w.unit || ''); }
+    const e = h.states[w.entity]; if (!e) return '–';
+    if (['unavailable', 'unknown'].includes(e.state)) return '–';
+    try { if (h.formatEntityState) return h.formatEntityState(e); } catch (_) { }
+    const u = e.attributes.unit_of_measurement; return e.state + (u ? ' ' + u : '');
+  }
+  _tint(w) {
+    const t = w.tint || 'info';
+    if (t === 'temp') { const v = w.entity ? this._num(w.entity) : null; return tcol(v); }
+    if (t === 'load') { const v = this._num(w.entity); return loadcol(v == null ? 0 : Math.min(1, v / (this._c.max_rpm || 9000))); }
+    return TINT[t] || t;
+  }
+  _show(w) {
+    if (!w.when) return true; const e = this._hass.states[w.when.entity]; const s = e ? e.state : '';
+    if (w.when.state != null) return [].concat(w.when.state).includes(s);
+    if (w.when.state_not != null) return ![].concat(w.when.state_not).includes(s);
+    return true;
+  }
+  set hass(h) {
+    this._hass = h; if (!this._c) return;
+    if (!this._built) this._build();
+    const dark = this._c.theme === 'dark' || (this._c.theme !== 'light' && (h.themes ? h.themes.darkMode !== false : true));
+    this._r.querySelector('ha-card').classList.toggle('light', !dark);
+    const ids = new Set(); this._rows().forEach(w => { if (w.entity) ids.add(w.entity); if (w.diff) w.diff.forEach(x => ids.add(x)); if (w.when) ids.add(w.when.entity); });
+    const sig = (dark ? 'd' : 'l') + [...ids].map(i => h.states[i] ? h.states[i].state : '').join('|');
+    if (sig !== this._sig) {
+      this._sig = sig;
+      this._c.sections.forEach((s, i) => {
+        let any = false;
+        (s.rows || []).forEach((w, j) => {
+          const el = this._r.querySelector(`[data-r="${i}.${j}"]`), sh = this._show(w); el.style.display = sh ? '' : 'none'; if (!sh) return; any = true;
+          el.querySelector('.vl').textContent = this._fmt(w);
+          el.querySelector('.ic').style.background = this._tint(w);
+        });
+        this._r.querySelector(`[data-s="${i}"]`).style.display = any ? '' : 'none';
+      });
+      this._fixSep();
+    }
+    this._spark(false);
+  }
+  _fixSep() { // the separator must skip hidden rows
+    this._r.querySelectorAll('.grp').forEach(g => { let first = true; g.querySelectorAll('.row').forEach(el => { if (el.style.display === 'none') return; el.classList.toggle('first', first); first = false; }); });
+  }
+  async _spark(force) {
+    const rows = this._rows().filter(w => w.spark && w.entity); if (!rows.length || !this._hass) return;
+    if (!force && this._sp && Date.now() - this._sp < 300e3) return; this._sp = Date.now();
+    const end = new Date(), start = new Date(end - 24 * 3600e3);
+    let res;
+    try { res = await this._hass.callWS({ type: 'history/history_during_period', start_time: start.toISOString(), end_time: end.toISOString(), entity_ids: [...new Set(rows.map(w => w.entity))], minimal_response: true, no_attributes: true, significant_changes_only: false }); } catch (_) { return; }
+    this._c.sections.forEach((s, i) => (s.rows || []).forEach((w, j) => {
+      if (!w.spark || !w.entity) return;
+      const pts = (res[w.entity] || []).map(p => [((p.lu || p.last_updated) * (p.lu ? 1000 : 1)) || Date.parse(p.last_updated), parseFloat(p.s != null ? p.s : p.state)]).filter(p => !isNaN(p[1]));
+      const path = this._r.querySelector(`[data-r="${i}.${j}"] .sp path`); if (!path) return;
+      if (pts.length < 2) { path.setAttribute('d', ''); return; }
+      const t0 = +start, t1 = +end, vs = pts.map(p => p[1]); let lo = Math.min(...vs), hi = Math.max(...vs); if (hi - lo < 1e-6) { hi += 1; lo -= 1; }
+      const X = t => Math.max(0, Math.min(64, (t - t0) / (t1 - t0) * 64)), Y = v => 20 - (v - lo) / (hi - lo) * 18;
+      let d = '', py = null; pts.forEach(([t, v], k) => { const x = X(t), y = Y(v); d += k ? `H${x.toFixed(1)}V${y.toFixed(1)}` : `M${x.toFixed(1)} ${y.toFixed(1)}`; py = y; });
+      d += `H64`;
+      path.setAttribute('d', d); path.style.stroke = this._tint(w);
+    }));
+  }
+}
+if (!customElements.get('ecoforest-pdc-list')) customElements.define('ecoforest-pdc-list', EcoforestPdcList);
+if (!window.customCards.some(c => c.type === 'ecoforest-pdc-list'))
+  window.customCards.push({ type: 'ecoforest-pdc-list', name: 'Ecoforest – elenco dettagli', description: 'Valori della pompa di calore in elenchi raggruppati, stile iPhone' });
 })();
