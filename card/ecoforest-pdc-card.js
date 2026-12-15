@@ -10,7 +10,7 @@
    demo: true                                 (facoltativo: tasti per simulare le modalità)
    theme: auto | dark | light                 (facoltativo: di default segue il tema di Home Assistant) */
 (() => {
-const VERSION = '0.16.4';
+const VERSION = '0.17.0';
 const K = {
   mode: 'modalita_di_lavoro', season: 'modo_stagionale', alarm: 'stato_allarme',
   pin: 'potenza_elettrica_assorbita', pout: 'potenza_utile_resa', cop: 'cop', eer: 'eer',
@@ -121,6 +121,20 @@ svg text{font-family:var(--f);fill:var(--tx)}
 .ch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .cc{position:relative;background:var(--g1);border-radius:20px;padding:14px 16px 10px}
 .cc h3{margin:0;font-size:16px;font-weight:600;letter-spacing:-.2px}
+.ex{position:absolute;top:10px;right:10px;width:30px;height:30px;border:0;border-radius:50%;background:var(--g2);color:var(--mut);display:grid;place-items:center;cursor:pointer;padding:0;transition:background .2s}
+.ex:hover{background:var(--g3)}
+.ex svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;cursor:pointer}
+.cc.big .ex path{d:path("M13.5 6.5h-4v-4M2.5 9.5h4v4M9.5 6.5 14 2M6.5 9.5 2 14")}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);z-index:9;opacity:0;pointer-events:none;transition:opacity .25s}
+.scrim.on{opacity:1;pointer-events:auto}
+.cc.big{position:fixed;z-index:10;top:max(24px,env(safe-area-inset-top));bottom:max(24px,env(safe-area-inset-bottom));left:max(24px,env(safe-area-inset-left));right:max(24px,env(safe-area-inset-right));max-width:1400px;margin:auto;display:flex;flex-direction:column;padding:18px 20px 14px;box-shadow:0 20px 60px rgba(0,0,0,.4);animation:pop .25s ease}
+.cc.big h3{font-size:20px}
+.cc.big .tip{top:96px}
+.cc.big .lg{font-size:13px;margin:8px 48px 8px 0}
+.cc.big svg{flex:1;min-height:0;width:100%}
+.cc.big svg text{font-size:12px}
+@keyframes pop{from{transform:scale(.96);opacity:0}to{transform:none;opacity:1}}
+@media (max-width:700px){.cc.big{top:max(12px,env(safe-area-inset-top));bottom:max(12px,env(safe-area-inset-bottom));left:8px;right:8px;padding:14px 12px 10px}}
 .lg{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0 4px;font-size:12px;color:var(--mut)}
 .lg span{display:flex;align-items:center;gap:5px;cursor:pointer}
 .lg i{width:8px;height:8px;border-radius:50%}
@@ -388,7 +402,7 @@ class EcoforestPdcCard extends HTMLElement {
   getCardSize() { return 14; }
   getGridOptions() { return { columns: 12, min_columns: 6 }; }
   connectedCallback() { this._tm = setInterval(() => { if (!this._end) this._load(true); }, 300000); }
-  disconnectedCallback() { clearInterval(this._tm); }
+  disconnectedCallback() { clearInterval(this._tm); if (this._esc) window.removeEventListener('keydown', this._esc); if (this._close) this._close(); }
 
   _ph() { return this._c.image || null; }
   _id(k) { return this._c.prefix + K[k]; }
@@ -420,8 +434,9 @@ class EcoforestPdcCard extends HTMLElement {
       <div class="rg"><div class="seg" id="rng">${RANGES.map(([h, l]) => `<div data-h="${h}">${l}</div>`).join('')}</div>
         <div class="nav"><span id="rlab"></span><button id="prev" aria-label="Periodo precedente">‹</button><input type="date" id="day" aria-label="Giorno"><button id="next" aria-label="Periodo successivo">›</button><button id="now" class="now">Adesso</button></div></div>
       <div class="ch">
-        <div class="cc"><h3>Potenze</h3><div class="lg" id="lg_pw"></div><svg id="c_pw" viewBox="0 0 400 160"></svg><div class="tip" id="t_pw"></div></div>
-        <div class="cc"><h3>Temperature</h3><div class="lg" id="lg_tp"></div><svg id="c_tp" viewBox="0 0 400 160"></svg><div class="tip" id="t_tp"></div></div></div>
+        <div class="cc" data-c="c_pw"><h3>Potenze</h3><button class="ex" aria-label="Ingrandisci"><svg viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/></svg></button><div class="lg" id="lg_pw"></div><svg id="c_pw" viewBox="0 0 400 160"></svg><div class="tip" id="t_pw"></div></div>
+        <div class="cc" data-c="c_tp"><h3>Temperature</h3><button class="ex" aria-label="Ingrandisci"><svg viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/></svg></button><div class="lg" id="lg_tp"></div><svg id="c_tp" viewBox="0 0 400 160"></svg><div class="tip" id="t_tp"></div></div></div>
+      <div class="scrim" id="scrim"></div>
     </ha-card>`;
     const $ = id => r.getElementById(id);
     $('ttl').textContent = this._c.title; $('sub').textContent = this._c.subtitle;
@@ -447,10 +462,21 @@ class EcoforestPdcCard extends HTMLElement {
     };
     for (const id of ['c_pw', 'c_tp']) {
       const svg = $(id);
-      const mv = e => { const b = svg.getBoundingClientRect(); this._cursor((e.clientX - b.left) / b.width * 400); };
+      const mv = e => { const b = svg.getBoundingClientRect(), sc = this._sc && this._sc[id]; this._cursor((e.clientX - b.left) / b.width * (sc ? sc.W : 400), id); };
       svg.addEventListener('pointermove', mv); svg.addEventListener('pointerdown', mv);
       svg.addEventListener('pointerleave', () => this._cursor(null));
     }
+    const close = () => { window.removeEventListener('keydown', this._esc); if (!this._big) return; r.querySelector('.cc.big').classList.remove('big'); $('scrim').classList.remove('on'); this._big = null; this._cursor(null); this._charts(); };
+    this._close = close;
+    r.querySelectorAll('.cc .ex').forEach(b => b.onclick = e => {
+      e.stopPropagation(); const cc = b.closest('.cc'), id = cc.dataset.c;
+      if (this._big === id) return close();
+      close(); this._big = id; cc.classList.add('big'); window.addEventListener('keydown', this._esc); $('scrim').classList.add('on'); this._cursor(null);
+      requestAnimationFrame(() => this._charts());
+    });
+    $('scrim').onclick = close;
+    this._esc = e => { if (e.key === 'Escape') close(); };
+    window.addEventListener('resize', () => { if (this._big) this._charts(); });
     this._r = r; this._built = true; this._mob = false;
     this._ro = new ResizeObserver(() => this._layout()); this._ro.observe(r.querySelector('ha-card'));
   }
@@ -497,21 +523,27 @@ class EcoforestPdcCard extends HTMLElement {
   }
 
   _chart(id, series, unit) {
-    const svg = this._r.getElementById(id), W = 400, H = 160, L = 32, R = 4, B = 18, T = 6;
+    const svg = this._r.getElementById(id), big = this._big === id;
+    let W = 400, H = 160;
+    if (big) { W = Math.max(300, Math.round(svg.clientWidth)); H = Math.max(160, Math.round(svg.clientHeight)); }
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('preserveAspectRatio', big ? 'none' : 'xMidYMid meet');
+    const L = big ? 40 : 32, R = 4, B = big ? 22 : 18, T = 6, NY = big ? 6 : 3, NX = big ? Math.max(4, Math.min(10, Math.floor(W / 120))) : 4;
     const h = this._hist;
-    if (!h) { svg.innerHTML = `<text x="200" y="80" text-anchor="middle" class="empty">Caricamento…</text>`; return; }
+    if (!h) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" class="empty">Caricamento…</text>`; return; }
     const all = series.flatMap(([k]) => (h.d[k] || []).map(p => p[1]));
-    if (!all.length) { svg.innerHTML = `<text x="200" y="80" text-anchor="middle" class="empty">${h.err ? 'Storico non disponibile' : 'Nessun dato nel periodo'}</text>`; this._sc = Object.assign(this._sc || {}, { [id]: null }); return; }
+    if (!all.length) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" class="empty">${h.err ? 'Storico non disponibile' : 'Nessun dato nel periodo'}</text>`; this._sc = Object.assign(this._sc || {}, { [id]: null }); return; }
     let lo = Math.min(...all), hi = Math.max(...all);
     const pad = (hi - lo) * .08 || 1; lo = unit === 'W' ? 0 : Math.floor(lo - pad); hi = Math.ceil(hi + pad);
+    const raw = (hi - lo) / NY, e10 = Math.pow(10, Math.floor(Math.log10(raw))), st = [1, 2, 2.5, 5, 10].map(k => k * e10).reduce((b, k) => Math.abs(Math.log(k / raw)) < Math.abs(Math.log(b / raw)) ? k : b);
+    lo = Math.floor(lo / st) * st; hi = lo + st * Math.ceil((hi - lo) / st - 1e-9); const NT = Math.round((hi - lo) / st);
     const x = t => L + (t - h.t0) / (h.t1 - h.t0) * (W - L - R), y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
     let g = '';
-    for (let i = 0; i <= 3; i++) { const v = lo + (hi - lo) * i / 3, yy = y(v);
+    for (let i = 0; i <= NT; i++) { const v = lo + (hi - lo) * i / NT, yy = y(v);
       g += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" style="stroke:var(--g2)" stroke-width=".8"/><text x="${L - 5}" y="${yy + 3}" text-anchor="end">${unit === 'W' && v >= 1000 ? num(v / 1000, 1) + 'k' : Math.round(v)}</text>`; }
     const long = h.t1 - h.t0 > 30 * 3600e3;
-    for (let i = 0; i <= 4; i++) { const t = h.t0 + (h.t1 - h.t0) * i / 4, d = new Date(t);
+    for (let i = 0; i <= NX; i++) { const t = h.t0 + (h.t1 - h.t0) * i / NX, d = new Date(t);
       const lab = long ? d.toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric' }) + ' ' + two(d.getHours()) + 'h' : two(d.getHours()) + ':' + two(d.getMinutes());
-      g += `<text x="${x(t)}" y="${H - 3}" text-anchor="${i === 0 ? 'start' : i === 4 ? 'end' : 'middle'}">${lab}</text>`; }
+      g += `<text x="${x(t)}" y="${H - 3}" text-anchor="${i === 0 ? 'start' : i === NX ? 'end' : 'middle'}">${lab}</text>`; }
     const summer = this._summer(), cols = [], modes = h.d.mode || [];
     const ACT = ['heating', 'heating_htr', 'dhw', 'cooling'];
     // mode actually producing at t: off/starting take the next active mode (the one being started), else the last one
@@ -557,9 +589,10 @@ class EcoforestPdcCard extends HTMLElement {
   }
   _charts() { if (!this._r) return; this._chart('c_pw', SERIES.pw, 'W'); this._chart('c_tp', SERIES.tp, '°C'); }
 
-  _cursor(vx) {
+  _cursor(vx, src) {
     const h = this._hist;
     for (const id of ['c_pw', 'c_tp']) {
+      if (this._big && id !== this._big && vx != null) continue;
       const sc = this._sc && this._sc[id], tip = this._r.getElementById(id.replace('c_', 't_')), g = this._r.getElementById(id + '_cur');
       if (!sc || !h || vx == null || vx < sc.L || vx > sc.W - sc.R) { tip.classList.remove('on'); if (g) g.style.display = 'none'; continue; }
       const t = h.t0 + (vx - sc.L) / (sc.W - sc.L - sc.R) * (h.t1 - h.t0);
@@ -579,7 +612,7 @@ class EcoforestPdcCard extends HTMLElement {
       });
       const d = new Date(t);
       tip.innerHTML = `<b>${d.toLocaleString('it-IT', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</b>${rows}`;
-      const svg = this._r.getElementById(id), cw = svg.parentElement.clientWidth, sx = svg.getBoundingClientRect().width / 400, left = svg.offsetLeft + vx * sx;
+      const svg = this._r.getElementById(id), cw = svg.parentElement.clientWidth, sx = svg.getBoundingClientRect().width / sc.W, left = svg.offsetLeft + vx * sx;
       tip.style.left = (left > cw * .55 ? left - tip.offsetWidth - 12 : left + 12) + 'px';
       tip.classList.add('on');
     }
