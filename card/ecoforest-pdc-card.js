@@ -10,7 +10,7 @@
    demo: true                                 (facoltativo: tasti per simulare le modalità)
    theme: auto | dark | light                 (facoltativo: di default segue il tema di Home Assistant) */
 (() => {
-const VERSION = '0.16.3';
+const VERSION = '0.16.4';
 const K = {
   mode: 'modalita_di_lavoro', season: 'modo_stagionale', alarm: 'stato_allarme',
   pin: 'potenza_elettrica_assorbita', pout: 'potenza_utile_resa', cop: 'cop', eer: 'eer',
@@ -58,7 +58,7 @@ const isoDay = d => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate
 const CSS = `
 :host{display:block;max-width:1180px;margin:0 auto;--f:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Inter","Helvetica Neue",Roboto,sans-serif;}
 ha-card{--bg:#000;--tx:#f5f5f7;--g1:#1c1c1e;--g2:#2c2c2e;--g3:#3a3a3c;--g4:#48484a;--mut:#8e8e93;--mut2:#636366;--pipe:#3f3f43;--coil:#3f3f43;--e1:#5a4330;--e2:#2b2118;--tip:rgba(44,44,46,.92);--sh:rgba(0,0,0,.45);--cs:dark;--offc:#e5e5ea;--offt:#1c1c1e}
-ha-card.light{--bg:#f2f2f7;--tx:#1c1c1e;--g1:#fff;--g2:#e5e5ea;--g3:#d1d1d6;--g4:#c7c7cc;--mut:#6e6e73;--mut2:#8e8e93;--pipe:#d1d1d6;--coil:#8e8e93;--e1:#c9ad88;--e2:#efe6d8;--tip:rgba(255,255,255,.94);--sh:rgba(0,0,0,.12);--cs:light;--offc:#8e8e93;--offt:#fff}
+ha-card.light{--bg:#f2f2f7;--tx:#1c1c1e;--g1:#fff;--g2:#e5e5ea;--g3:#d1d1d6;--g4:#c7c7cc;--mut:#6e6e73;--mut2:#8e8e93;--pipe:#d1d1d6;--coil:#c7c7cc;--e1:#c9ad88;--e2:#efe6d8;--tip:rgba(255,255,255,.94);--sh:rgba(0,0,0,.12);--cs:light;--offc:#8e8e93;--offt:#fff}
 ha-card{display:block;overflow:hidden;background:var(--bg);color:var(--tx);border:none;border-radius:28px;font-family:var(--f);padding:22px;-webkit-font-smoothing:antialiased;letter-spacing:-.1px}
 .hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:18px}
 .hd .t{margin-right:auto}
@@ -248,7 +248,7 @@ const SVG = (ph) => `
  <rect id="dl" x="742" y="24" width="78" height="176" clip-path="url(#cd)" fill="#48484a" opacity=".9" style="transition:fill 1s"/>
  <rect x="742" y="24" width="78" height="176" rx="26" fill="url(#gl)"/>
  ${coil(742, 78, 76, 174)}
- <text x="781" y="131" text-anchor="middle" class="vs" id="v_dhw">–</text>
+ <text x="781" y="131" text-anchor="middle" class="vs" style="font-size:19px" id="v_dhw">–</text>
  <text x="781" y="220" text-anchor="middle" class="l">ACS</text>
  <text x="781" y="236" text-anchor="middle" class="l" id="v_dhwsp">–</text>
 </g>
@@ -257,7 +257,7 @@ const SVG = (ph) => `
  <rect x="742" y="262" width="78" height="130" rx="26" style="fill:var(--g2)"/>
  <rect id="bl" x="742" y="262" width="78" height="130" clip-path="url(#cb)" fill="#48484a" opacity=".9" style="transition:fill 1s"/>
  <rect x="742" y="262" width="78" height="130" rx="26" fill="url(#gl)"/>
- <text x="781" y="333" text-anchor="middle" class="vs" id="v_buf">–</text>
+ <text x="781" y="334" text-anchor="middle" class="vs" style="font-size:19px" id="v_buf">–</text>
  <text x="781" y="412" text-anchor="middle" class="l">Accumulo</text>
  <text x="781" y="428" text-anchor="middle" class="l" id="v_bufsp">–</text>
 </g>
@@ -265,7 +265,7 @@ const SVG = (ph) => `
 <g class="h" data-k="sg2">
  <rect x="852" y="228" width="96" height="170" rx="22" style="fill:var(--g2)"/>
  <text x="900" y="254" text-anchor="middle" class="l">Radiante</text>
- <text x="900" y="290" text-anchor="middle" class="v" id="v_sg2">–</text>
+ <text x="900" y="290" text-anchor="middle" class="vs" style="font-size:19px" id="v_sg2">–</text>
  <text x="900" y="310" text-anchor="middle" class="l" style="font-size:11.5px" id="v_sg2sp">–</text>
  <path id="floor" d="M866 350q8-12 17 0t17 0t17 0t17 0" fill="none" style="stroke:var(--g4)" stroke-width="2.5" stroke-linecap="round"/>
  <path d="M864 364h72" style="stroke:var(--g4)" stroke-width="2" stroke-linecap="round"/>
@@ -327,7 +327,7 @@ const SVG_M = (ph) => `
  <rect id="dl" x="300" y="14" width="70" height="126" clip-path="url(#cd)" fill="#48484a" opacity=".9" style="transition:fill 1s"/>
  <rect x="300" y="14" width="70" height="126" rx="22" fill="url(#gl)"/>
  ${coil(300, 70, 40, 118)}
- <text x="335" y="82" text-anchor="middle" class="vs" style="font-size:15px" id="v_dhw">–</text>
+ <text x="335" y="82" text-anchor="middle" class="vs" style="font-size:16px" id="v_dhw">–</text>
  <text x="335" y="156" text-anchor="middle" class="l" style="font-size:11px">ACS</text>
  <text x="335" y="170" text-anchor="middle" class="l" style="font-size:10.5px" id="v_dhwsp">–</text>
 </g>
@@ -336,7 +336,7 @@ const SVG_M = (ph) => `
  <rect x="300" y="186" width="70" height="96" rx="22" style="fill:var(--g2)"/>
  <rect id="bl" x="300" y="186" width="70" height="96" clip-path="url(#cb)" fill="#48484a" opacity=".9" style="transition:fill 1s"/>
  <rect x="300" y="186" width="70" height="96" rx="22" fill="url(#gl)"/>
- <text x="335" y="240" text-anchor="middle" class="vs" style="font-size:15px" id="v_buf">–</text>
+ <text x="335" y="240" text-anchor="middle" class="vs" style="font-size:16px" id="v_buf">–</text>
  <text x="335" y="298" text-anchor="middle" class="l" style="font-size:11px">Accumulo</text>
  <text x="335" y="312" text-anchor="middle" class="l" style="font-size:10.5px" id="v_bufsp">–</text>
 </g>
@@ -344,7 +344,7 @@ const SVG_M = (ph) => `
 <g class="h" data-k="sg2">
  <rect x="236" y="330" width="144" height="196" rx="22" style="fill:var(--g2)"/>
  <text x="308" y="358" text-anchor="middle" class="l" style="font-size:12px">Radiante</text>
- <text x="308" y="396" text-anchor="middle" class="v" id="v_sg2">–</text>
+ <text x="308" y="396" text-anchor="middle" class="vs" style="font-size:16px" id="v_sg2">–</text>
  <text x="308" y="424" text-anchor="middle" class="l" style="font-size:11.5px" id="v_sg2sp">–</text>
  <text x="308" y="446" text-anchor="middle" class="l" style="font-size:11.5px" id="v_valve">–</text>
  <path id="floor" d="M280 484q7-11 14 0t14 0t14 0t14 0" fill="none" style="stroke:var(--g4)" stroke-width="2.5" stroke-linecap="round"/>
@@ -659,7 +659,7 @@ class EcoforestPdcCard extends HTMLElement {
     // accumulo
     const bk = summer ? 'bufc' : 'bufh', bsk = summer ? 'bufspc' : 'bufsph';
     $('g_buf').dataset.k = bk;
-    const tk = c => this._light ? ink(c) : '#fff';
+    const tk = c => this._light ? '#1c1c1e' : '#fff';
     T('v_buf', this._f(bk, 1, '°')); $('v_buf').style.fill = tk(tcol(this._n(bk)));  T('v_bufsp', 'Setpoint ' + this._f(bsk, 1, '°'));
     $('bl').setAttribute('fill', tcol(this._n(bk)));
     // ACS
