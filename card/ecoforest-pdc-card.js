@@ -9,7 +9,7 @@
    image: /local/ecogeo.png                   (facoltativo: foto scontornata della pompa, fa da sfondo al riquadro)
    demo: true                                 (facoltativo: tasti per simulare le modalità) */
 (() => {
-const VERSION = '0.15.1';
+const VERSION = '0.15.2';
 const K = {
   mode: 'modalita_di_lavoro', season: 'modo_stagionale', alarm: 'stato_allarme',
   pin: 'potenza_elettrica_assorbita', pout: 'potenza_utile_resa', cop: 'cop', eer: 'eer',
@@ -268,27 +268,27 @@ const SVG_M = (ph) => `
 </defs>
 <!-- produzione: HTR in alto, mandata al centro, ritorni in basso -->
 <path class="pipe" d="M212 40H300" opacity=".8"/>
-<path class="pipe" d="M212 104H276"/>
-<path class="pipe" d="M276 104V40"/>
-<path class="pipe" d="M276 104V212H300"/>
-<path class="pipe" d="M300 114H262V170H212" opacity=".55"/>
+<path class="pipe" d="M212 92H276"/>
+<path class="pipe" d="M276 92V40"/>
+<path class="pipe" d="M276 92V212H300"/>
+<path class="pipe" d="M300 118H262V170H212" opacity=".55"/>
 <path class="pipe" d="M300 256H262V170" opacity=".55"/>
 <path class="flow" id="f_htr" d="M212 40H300"/>
-<path class="flow" id="f_main" d="M212 104H276"/>
-<path class="flow" id="f_dhw" d="M276 104V40H300"/>
-<path class="flow" id="f_buf" d="M276 104V212H300"/>
-<path class="flow" id="f_dhwr" d="M300 114H262V170" opacity=".6"/>
+<path class="flow" id="f_main" d="M212 92H276"/>
+<path class="flow" id="f_dhw" d="M276 92V40H300"/>
+<path class="flow" id="f_buf" d="M276 92V212H300"/>
+<path class="flow" id="f_dhwr" d="M300 118H262V170" opacity=".6"/>
 <path class="flow" id="f_bufr" d="M300 256H262V170" opacity=".6"/>
 <path class="flow" id="f_ret" d="M262 170H212" opacity=".6"/>
-<g class="h" data-k="ppump">${pump(246, 104, 'pp')}<text x="246" y="78" text-anchor="middle" class="l" style="font-size:10px">Produzione</text><text x="246" y="90" text-anchor="middle" class="vm" style="font-size:11px" id="v_ppump">–</text></g>
-<g><circle cx="276" cy="104" r="9" fill="#2c2c2e" stroke="#48484a" stroke-width="1.5"/>
- <path id="v3dn" d="M276 104L271 96H281Z" fill="#636366"/><path id="v3up" d="M276 104L271 112H281Z" fill="#636366"/></g>
+<g class="h" data-k="ppump">${pump(246, 92, 'pp')}<text x="246" y="66" text-anchor="middle" class="l" style="font-size:10px">Produzione</text><text x="246" y="78" text-anchor="middle" class="vm" style="font-size:11px" id="v_ppump">–</text></g>
+<g><circle cx="276" cy="92" r="9" fill="#2c2c2e" stroke="#48484a" stroke-width="1.5"/>
+ <path id="v3dn" d="M276 92L271 84H281Z" fill="#636366"/><path id="v3up" d="M276 92L271 100H281Z" fill="#636366"/></g>
 <text x="232" y="34" class="l" style="font-size:10.5px" id="t_htr">HTR</text>
 <!-- radiante: mandata dall'accumulo e ritorno all'accumulo -->
-<path class="pipe" d="M370 226H394V350H380"/>
-<path class="flow" id="f_sg2" d="M370 226H394V350H380"/>
-<path class="pipe" d="M380 384H386V256H370" opacity=".55"/>
-<path class="flow" id="f_sg2r" d="M380 384H386V256H370" opacity=".6"/>
+<path class="pipe" d="M370 226H394V390H380"/>
+<path class="flow" id="f_sg2" d="M370 226H394V390H380"/>
+<path class="pipe" d="M380 350H386V256H370" opacity=".55"/>
+<path class="flow" id="f_sg2r" d="M380 350H386V256H370" opacity=".6"/>
 <!-- pompa di calore -->
 <g class="h" data-k="pin">${ph ? `
  <rect x="20" y="14" width="210" height="300" fill="transparent"/>
@@ -310,7 +310,7 @@ const SVG_M = (ph) => `
  <rect x="300" y="14" width="70" height="126" rx="22" fill="#2c2c2e"/>
  <rect id="dl" x="300" y="14" width="70" height="126" clip-path="url(#cd)" fill="#48484a" opacity=".9" style="transition:fill 1s"/>
  <rect x="300" y="14" width="70" height="126" rx="22" fill="url(#gl)"/>
- ${coil(300, 70, 40, 114)}
+ ${coil(300, 70, 40, 118)}
  <text x="335" y="82" text-anchor="middle" class="vs" style="font-size:15px" id="v_dhw">–</text>
  <text x="335" y="156" text-anchor="middle" class="l" style="font-size:11px">ACS</text>
  <text x="335" y="170" text-anchor="middle" class="l" style="font-size:10.5px" id="v_dhwsp">–</text>
