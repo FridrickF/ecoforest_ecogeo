@@ -7,9 +7,10 @@
    htr_entity: binary_sensor.xxx              (facoltativo: HTR attivo, anche in raffrescamento)
    max_rpm: 9000                              (facoltativo: giri massimi del compressore per l'anello)
    image: /local/ecogeo.png                   (facoltativo: foto scontornata della pompa, fa da sfondo al riquadro)
-   demo: true                                 (facoltativo: tasti per simulare le modalità) */
+   demo: true                                 (facoltativo: tasti per simulare le modalità)
+   theme: auto | dark | light                 (facoltativo: di default segue il tema di Home Assistant) */
 (() => {
-const VERSION = '0.15.2';
+const VERSION = '0.16.1';
 const K = {
   mode: 'modalita_di_lavoro', season: 'modo_stagionale', alarm: 'stato_allarme',
   pin: 'potenza_elettrica_assorbita', pout: 'potenza_utile_resa', cop: 'cop', eer: 'eer',
@@ -55,8 +56,10 @@ const two = n => String(n).padStart(2, '0');
 const isoDay = d => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 
 const CSS = `
-:host{display:block;max-width:1180px;margin:0 auto;--f:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Inter","Helvetica Neue",Roboto,sans-serif;--g1:#1c1c1e;--g2:#2c2c2e;--g3:#3a3a3c;--g4:#48484a;--mut:#8e8e93;--mut2:#636366}
-ha-card{display:block;overflow:hidden;background:#000;color:#f5f5f7;border:none;border-radius:28px;font-family:var(--f);padding:22px;-webkit-font-smoothing:antialiased;letter-spacing:-.1px}
+:host{display:block;max-width:1180px;margin:0 auto;--f:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Inter","Helvetica Neue",Roboto,sans-serif;}
+ha-card{--bg:#000;--tx:#f5f5f7;--g1:#1c1c1e;--g2:#2c2c2e;--g3:#3a3a3c;--g4:#48484a;--mut:#8e8e93;--mut2:#636366;--pipe:#3f3f43;--coil:#3f3f43;--e1:#5a4330;--e2:#2b2118;--tip:rgba(44,44,46,.92);--sh:rgba(0,0,0,.45);--cs:dark;--offc:#e5e5ea;--offt:#1c1c1e}
+ha-card.light{--bg:#f2f2f7;--tx:#1c1c1e;--g1:#fff;--g2:#e5e5ea;--g3:#d1d1d6;--g4:#c7c7cc;--mut:#6e6e73;--mut2:#8e8e93;--pipe:#d1d1d6;--coil:#8e8e93;--e1:#c9ad88;--e2:#efe6d8;--tip:rgba(255,255,255,.94);--sh:rgba(0,0,0,.12);--cs:light;--offc:#8e8e93;--offt:#fff}
+ha-card{display:block;overflow:hidden;background:var(--bg);color:var(--tx);border:none;border-radius:28px;font-family:var(--f);padding:22px;-webkit-font-smoothing:antialiased;letter-spacing:-.1px}
 .hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:18px}
 .hd .t{margin-right:auto}
 .hd h2{margin:0;font-size:28px;font-weight:700;letter-spacing:-.6px;line-height:1.1}
@@ -64,7 +67,7 @@ ha-card{display:block;overflow:hidden;background:#000;color:#f5f5f7;border:none;
 .wx{text-align:right;cursor:pointer;margin-left:8px}
 .wx b{display:block;font-size:30px;font-weight:300;letter-spacing:-.8px;line-height:1}
 .wx small{font-size:12px;color:var(--mut)}
-.chip{font-size:13px;font-weight:500;padding:6px 12px;border-radius:999px;background:var(--g1);color:#f5f5f7;cursor:pointer}
+.chip{font-size:13px;font-weight:500;padding:6px 12px;border-radius:999px;background:var(--g1);color:var(--tx);cursor:pointer}
 .chip.htr{display:none;background:rgba(214,131,124,.2);color:#e5a39d}
 .chip.htr.on{display:inline-block}
 .grp{background:var(--g1);border-radius:20px;padding:14px 18px 16px;margin-bottom:12px}
@@ -78,24 +81,26 @@ ha-card{display:block;overflow:hidden;background:#000;color:#f5f5f7;border:none;
 .seg{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;background:var(--g1);border-radius:12px;padding:3px;margin-bottom:12px}
 .seg div{display:flex;align-items:center;justify-content:center;gap:7px;padding:8px 6px;border-radius:9px;font-size:13.5px;font-weight:500;color:var(--mut);transition:background .35s,color .35s,box-shadow .35s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .seg div i{width:7px;height:7px;border-radius:50%;background:var(--c);flex:none;opacity:.7}
-.seg div.on{color:var(--t,#1c1c1e);background:var(--c);box-shadow:0 3px 8px rgba(0,0,0,.35)}
+.seg div.on{color:var(--t,#1c1c1e);background:var(--c);box-shadow:0 3px 8px var(--sh)}
 .seg div.on i{background:var(--t,#1c1c1e);opacity:.7}
 .alarm{display:none;margin:0 0 12px;padding:11px 16px;border-radius:14px;background:rgba(255,69,58,.15);color:#ff6961;font-size:14px;cursor:pointer}
 .alarm.on{display:block}
 .panel{background:var(--g1);border-radius:20px;overflow:hidden;margin-bottom:12px}
 svg{display:block;width:100%;height:auto}
-svg text{font-family:var(--f);fill:#f5f5f7}
+svg text{font-family:var(--f);fill:var(--tx)}
 .l{font-size:13px;fill:var(--mut)}
 .gl{fill:rgba(235,235,245,.6)}
 .gv{fill:#fff;font-weight:600;letter-spacing:-.2px}
-.vm{fill:#f5f5f7;font-size:13px;font-weight:600}
+.vm{fill:var(--tx);font-size:13px;font-weight:600}
 .demo{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px;font-size:12.5px;color:var(--mut)}
-.demo button{font:500 12.5px var(--f);color:#f5f5f7;background:var(--g1);border:0;border-radius:999px;padding:7px 12px;cursor:pointer}
-.demo button.on{background:#f5f5f7;color:#1c1c1e}
+.demo button{font:500 12.5px var(--f);color:var(--tx);background:var(--g1);border:0;border-radius:999px;padding:7px 12px;cursor:pointer}
+.demo button.on{background:var(--tx);color:var(--bg)}
 .v{font-size:21px;font-weight:600;letter-spacing:-.4px}
 .vs{font-size:16px;font-weight:600}
+.light .flow{filter:saturate(1.5) brightness(.82)}
+.light .chip.htr{color:#b5453d;background:rgba(214,131,124,.22)}
 .h{cursor:pointer}
-.pipe{fill:none;stroke-width:6;stroke-linecap:round;stroke-linejoin:round;stroke:#3f3f43}
+.pipe{fill:none;stroke-width:6;stroke-linecap:round;stroke-linejoin:round;stroke:var(--pipe)}
 .flow{fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:2 10;opacity:0;transition:opacity .6s}
 .flow.on{opacity:1;animation:dash 1.6s linear infinite}
 .flow.rev.on{animation-direction:reverse}
@@ -106,9 +111,9 @@ svg text{font-family:var(--f);fill:#f5f5f7}
 .rg{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 10px}
 .rg .seg{margin:0;grid-template-columns:repeat(4,auto);flex:none}
 .rg .seg div{padding:6px 12px;font-size:13px;cursor:pointer}
-.rg .seg div.on{background:var(--g4);color:#fff}
+.rg .seg div.on{background:var(--g4);color:var(--tx)}
 .nav{display:flex;align-items:center;gap:6px;margin-left:auto}
-.nav button,.nav input{font:500 13px var(--f);color:#f5f5f7;background:var(--g1);border:0;border-radius:10px;height:34px;padding:0 12px;cursor:pointer;color-scheme:dark}
+.nav button,.nav input{font:500 13px var(--f);color:var(--tx);background:var(--g1);border:0;border-radius:10px;height:34px;padding:0 12px;cursor:pointer;color-scheme:var(--cs)}
 .nav button:hover,.nav input:hover{background:var(--g2)}
 .nav button:disabled{opacity:.35;cursor:default}
 .nav .now{color:#0a84ff}
@@ -122,32 +127,36 @@ svg text{font-family:var(--f);fill:#f5f5f7}
 .cc svg{touch-action:pan-y;cursor:crosshair}
 .cc svg text{font-size:10.5px;fill:var(--mut2)}
 .empty{font-size:13px;fill:var(--mut2)}
-.tip{position:absolute;top:46px;pointer-events:none;background:rgba(44,44,46,.92);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-radius:12px;padding:8px 11px;font-size:12px;min-width:132px;opacity:0;transition:opacity .15s;box-shadow:0 8px 24px rgba(0,0,0,.45);z-index:2}
+.tip{position:absolute;top:46px;pointer-events:none;background:var(--tip);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-radius:12px;padding:8px 11px;font-size:12px;min-width:132px;opacity:0;transition:opacity .15s;box-shadow:0 8px 24px var(--sh);z-index:2}
 .tip.on{opacity:1}
-.tip b{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#f5f5f7}
+.tip b{display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--tx)}
 .tip div{display:flex;align-items:center;gap:6px;color:var(--mut);line-height:1.55}
 .tip div i{width:7px;height:7px;border-radius:50%}
-.tip div em{font-style:normal;color:#f5f5f7;margin-left:auto;padding-left:10px;font-variant-numeric:tabular-nums}
+.tip div em{font-style:normal;color:var(--tx);margin-left:auto;padding-left:10px;font-variant-numeric:tabular-nums}
 @media (max-width:700px){.q{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:12px}.q div:nth-child(3){padding-left:0;border-left:0}.ch{grid-template-columns:minmax(0,1fr)}.seg div{font-size:12px}.nav{margin-left:0}}
 .mob .seg#seg{grid-template-columns:repeat(2,minmax(0,1fr))}
 .mob .seg#seg div{font-size:14px;padding:10px 6px}
 .mob{padding:16px}
 .mob .hd h2{font-size:24px}
+#rlab{white-space:nowrap}
+.mob .q small{white-space:normal;line-height:1.25;flex:1}
+.mob .q div{display:flex;flex-direction:column}
+.mob .nav{flex-wrap:wrap}
 @media (prefers-reduced-motion:reduce){.flow.on,.rot.on{animation:none}}
 `;
 
 const coil = (x, w, y0, y1) => {
   const l = x + 11, r = x + w - 11, h = y1 - y0, zones = [[0, .3], [.42, .8], [.9, 1]];
-  let g = `<g fill="none" stroke="#3f3f43" stroke-width="2" stroke-linecap="round">`;
+  let g = `<g fill="none" style="stroke:var(--coil)" stroke-width="2" stroke-linecap="round">`;
   for (const [a, b] of zones) for (let yy = y0 + a * h; yy <= y0 + b * h + .1; yy += 6) g += `<rect x="${l}" y="${yy - 1.6}" width="${r - l}" height="3.2" rx="1.6"/>`;
   g += `<path d="M${l} ${y0 + .3 * h}L${r} ${y0 + .36 * h}L${l} ${y0 + .42 * h}M${l} ${y0 + .8 * h}L${r} ${y0 + .85 * h}L${l} ${y0 + .9 * h}"/>`;
   for (const yy of [y0, y1]) g += `<rect x="${l}" y="${yy - 1.6}" width="${r - l}" height="3.2" rx="1.6"/>`;
   return g + `<path d="M${x} ${y0}H${l}M${x} ${y1}H${l}" stroke-width="3"/></g>`;
 };
 const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const ring = (cx, cy, r, sw, r2, fs, sz, lt) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${lt ? '#d8d8dc' : '#3a3a3c'}" stroke-width="${sw}"/>
+const ring = (cx, cy, r, sw, r2, fs, sz, lt) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" style="stroke:var(--g3)" stroke-width="${sw}"/>
  <circle id="arc" cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#8fc79a" stroke-width="${sw}" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100" transform="rotate(135 ${cx} ${cy})" style="transition:stroke-dasharray .8s,stroke .8s"/>
- <g id="rot" class="rot"><circle cx="${cx}" cy="${cy}" r="${r2}" fill="none" stroke="${lt ? '#b8b8bd' : '#48484a'}" stroke-width="1" stroke-dasharray="1 9"/></g>
+ <g id="rot" class="rot"><circle cx="${cx}" cy="${cy}" r="${r2}" fill="none" style="stroke:var(--g4)" stroke-width="1" stroke-dasharray="1 9"/></g>
  <text x="${cx}" y="${cy + fs * .2}" text-anchor="middle" style="font-size:${fs}px;font-weight:300;letter-spacing:-1px" id="v_cop">–</text>
  <text x="${cx}" y="${cy + fs * .2 + Math.max(11, fs * .55)}" text-anchor="middle" class="l" style="font-size:${Math.max(9, Math.min(13, fs * .32))}px" id="v_copl">COP</text>`;
 const photoImg = (url, x, y, w, h) => `<image href="${esc(url)}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet"/>`;
@@ -155,16 +164,16 @@ const photoImg = (url, x, y, w, h) => `<image href="${esc(url)}" x="${x}" y="${y
 const stack = (cx, rows) => rows.map(([y, cls, fs, id, txt]) => `<text x="${cx}" y="${y}" text-anchor="middle" class="${cls}" style="font-size:${fs}px"${id ? ` id="${id}"` : ''}>${txt || '–'}</text>`).join('');
 const photo = (url, x, y, w, h, r, id) => `<clipPath id="${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/></clipPath><image href="${esc(url)}" x="${x}" y="${y - h * .04}" width="${w}" height="${h * 1.08}" preserveAspectRatio="xMidYMid meet" clip-path="url(#${id})"/>`;
 const glass = (x, y, w, h, r) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="rgba(28,28,30,.74)"/>`;
-const pump = (x, y, id, rot = 0) => `<g id="${id}" transform="rotate(${rot} ${x} ${y})"><circle cx="${x}" cy="${y}" r="13" fill="#2c2c2e" stroke="#48484a" stroke-width="1.5"/><path class="pumptri" d="M${x - 5} ${y - 7}L${x + 8} ${y}L${x - 5} ${y + 7}Z" fill="#636366"/></g>`;
+const pump = (x, y, id, rot = 0) => `<g id="${id}" transform="rotate(${rot} ${x} ${y})"><circle cx="${x}" cy="${y}" r="13" style="fill:var(--g2);stroke:var(--g4)" stroke-width="1.5"/><path class="pumptri" d="M${x - 5} ${y - 7}L${x + 8} ${y}L${x - 5} ${y + 7}Z" fill="#636366"/></g>`;
 
 const SVG = (ph) => `
 <svg viewBox="0 0 960 446" role="img" aria-label="Schema della pompa di calore">
 <defs>
- <linearGradient id="ea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a4330"/><stop offset="1" stop-color="#2b2118"/></linearGradient>
- <linearGradient id="hp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3a3c"/><stop offset="1" stop-color="#2c2c2e"/></linearGradient>
+ <linearGradient id="ea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--e1)"/><stop offset="1" style="stop-color:var(--e2)"/></linearGradient>
+ <linearGradient id="hp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--g3)"/><stop offset="1" style="stop-color:var(--g2)"/></linearGradient>
  <linearGradient id="gl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".10"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
- <clipPath id="cd"><rect x="742" y="40" width="78" height="150" rx="26"/></clipPath>
- <clipPath id="cb"><rect x="742" y="248" width="78" height="150" rx="26"/></clipPath>
+ <clipPath id="cd"><rect x="742" y="24" width="78" height="176" rx="26"/></clipPath>
+ <clipPath id="cb"><rect x="742" y="262" width="78" height="130" rx="26"/></clipPath>
 </defs>
 
 <!-- terreno con 2 sonde in parallelo -->
@@ -205,54 +214,54 @@ const SVG = (ph) => `
 <path class="pipe" d="M602 76H742" opacity=".8"/>
 <path class="pipe" d="M602 140H700"/>
 <path class="pipe" d="M700 140V76"/>
-<path class="pipe" d="M700 140V282H742"/>
-<path class="pipe" d="M742 160H660V204H602" opacity=".55"/>
-<path class="pipe" d="M742 360H660V204" opacity=".55"/>
+<path class="pipe" d="M700 140V294H742"/>
+<path class="pipe" d="M742 174H672V204H602" opacity=".55"/>
+<path class="pipe" d="M742 360H672V204" opacity=".55"/>
 <path class="flow" id="f_htr" d="M602 76H742"/>
 <path class="flow" id="f_main" d="M602 140H700"/>
 <path class="flow" id="f_dhw" d="M700 140V76H742"/>
-<path class="flow" id="f_buf" d="M700 140V282H742"/>
-<path class="flow" id="f_dhwr" d="M742 160H660V204" opacity=".6"/>
-<path class="flow" id="f_bufr" d="M742 360H660V204" opacity=".6"/>
-<path class="flow" id="f_ret" d="M660 204H602" opacity=".6"/>
-<g class="h" data-k="ppump">${pump(640, 140, 'pp')}<text x="640" y="104" text-anchor="middle" class="l">Produzione</text><text x="640" y="121" text-anchor="middle" class="vm" id="v_ppump">–</text></g>
+<path class="flow" id="f_buf" d="M700 140V294H742"/>
+<path class="flow" id="f_dhwr" d="M742 174H672V204" opacity=".6"/>
+<path class="flow" id="f_bufr" d="M742 360H672V204" opacity=".6"/>
+<path class="flow" id="f_ret" d="M672 204H602" opacity=".6"/>
+<g class="h" data-k="ppump">${pump(626, 140, 'pp')}<text x="632" y="104" text-anchor="middle" class="l">Produzione</text><text x="632" y="121" text-anchor="middle" class="vm" id="v_ppump">–</text></g>
 <g>
- <circle cx="700" cy="140" r="11" fill="#2c2c2e" stroke="#48484a" stroke-width="1.5"/>
+ <circle cx="700" cy="140" r="11" style="fill:var(--g2);stroke:var(--g4)" stroke-width="1.5"/>
  <path id="v3dn" d="M700 140L694 130H706Z" fill="#636366"/>
  <path id="v3up" d="M700 140L694 150H706Z" fill="#636366"/>
 </g>
 <text x="614" y="68" class="l" style="font-size:11px" id="t_htr">HTR</text>
-<path class="pipe" d="M800 282H852"/>
-<path class="flow" id="f_sg2" d="M820 282H852"/>
+<path class="pipe" d="M800 300H852"/>
+<path class="flow" id="f_sg2" d="M820 300H852"/>
 <path class="pipe" d="M852 360H800" opacity=".55"/>
 <path class="flow" id="f_sg2r" d="M852 360H820" opacity=".6"/>
 <!-- ACS con serpentino (in alto) -->
 <g class="h" data-k="dhw">
- <rect x="742" y="40" width="78" height="150" rx="26" fill="#2c2c2e"/>
- <rect id="dl" x="742" y="40" width="78" height="150" clip-path="url(#cd)" fill="#48484a" opacity=".9" style="transition:fill 1s"/>
- <rect x="742" y="40" width="78" height="150" rx="26" fill="url(#gl)"/>
- ${coil(742, 78, 76, 160)}
- <text x="781" y="124" text-anchor="middle" class="vs" id="v_dhw">–</text>
- <text x="781" y="212" text-anchor="middle" class="l">ACS</text>
- <text x="781" y="228" text-anchor="middle" class="l" id="v_dhwsp">–</text>
+ <rect x="742" y="24" width="78" height="176" rx="26" style="fill:var(--g2)"/>
+ <rect id="dl" x="742" y="24" width="78" height="176" clip-path="url(#cd)" fill="#48484a" opacity=".9" style="transition:fill 1s"/>
+ <rect x="742" y="24" width="78" height="176" rx="26" fill="url(#gl)"/>
+ ${coil(742, 78, 76, 174)}
+ <text x="781" y="131" text-anchor="middle" class="vs" id="v_dhw">–</text>
+ <text x="781" y="220" text-anchor="middle" class="l">ACS</text>
+ <text x="781" y="236" text-anchor="middle" class="l" id="v_dhwsp">–</text>
 </g>
 <!-- accumulo tecnico (in basso) -->
 <g class="h" data-k="bufh" id="g_buf">
- <rect x="742" y="248" width="78" height="150" rx="26" fill="#2c2c2e"/>
- <rect id="bl" x="742" y="248" width="78" height="150" clip-path="url(#cb)" fill="#48484a" opacity=".9" style="transition:fill 1s"/>
- <rect x="742" y="248" width="78" height="150" rx="26" fill="url(#gl)"/>
- <text x="781" y="330" text-anchor="middle" class="vs" id="v_buf">–</text>
- <text x="781" y="418" text-anchor="middle" class="l">Accumulo</text>
- <text x="781" y="434" text-anchor="middle" class="l" id="v_bufsp">–</text>
+ <rect x="742" y="262" width="78" height="130" rx="26" style="fill:var(--g2)"/>
+ <rect id="bl" x="742" y="262" width="78" height="130" clip-path="url(#cb)" fill="#48484a" opacity=".9" style="transition:fill 1s"/>
+ <rect x="742" y="262" width="78" height="130" rx="26" fill="url(#gl)"/>
+ <text x="781" y="333" text-anchor="middle" class="vs" id="v_buf">–</text>
+ <text x="781" y="412" text-anchor="middle" class="l">Accumulo</text>
+ <text x="781" y="428" text-anchor="middle" class="l" id="v_bufsp">–</text>
 </g>
 <!-- radiante SG2 -->
 <g class="h" data-k="sg2">
- <rect x="852" y="228" width="96" height="170" rx="22" fill="#2c2c2e"/>
+ <rect x="852" y="228" width="96" height="170" rx="22" style="fill:var(--g2)"/>
  <text x="900" y="254" text-anchor="middle" class="l">Radiante</text>
  <text x="900" y="290" text-anchor="middle" class="v" id="v_sg2">–</text>
  <text x="900" y="310" text-anchor="middle" class="l" style="font-size:11.5px" id="v_sg2sp">–</text>
- <path id="floor" d="M866 350q8-12 17 0t17 0t17 0t17 0" fill="none" stroke="#48484a" stroke-width="2.5" stroke-linecap="round"/>
- <path d="M864 364h72" stroke="#48484a" stroke-width="2" stroke-linecap="round"/>
+ <path id="floor" d="M866 350q8-12 17 0t17 0t17 0t17 0" fill="none" style="stroke:var(--g4)" stroke-width="2.5" stroke-linecap="round"/>
+ <path d="M864 364h72" style="stroke:var(--g4)" stroke-width="2" stroke-linecap="round"/>
  <text x="900" y="386" text-anchor="middle" class="l" style="font-size:11.5px" id="v_valve">–</text>
 </g>
 </svg>`;
@@ -260,8 +269,8 @@ const SVG = (ph) => `
 const SVG_M = (ph) => `
 <svg viewBox="0 0 400 660" role="img" aria-label="Schema della pompa di calore">
 <defs>
- <linearGradient id="ea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a4330"/><stop offset="1" stop-color="#2b2118"/></linearGradient>
- <linearGradient id="hp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3a3c"/><stop offset="1" stop-color="#2c2c2e"/></linearGradient>
+ <linearGradient id="ea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--e1)"/><stop offset="1" style="stop-color:var(--e2)"/></linearGradient>
+ <linearGradient id="hp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--g3)"/><stop offset="1" style="stop-color:var(--g2)"/></linearGradient>
  <linearGradient id="gl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".10"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
  <clipPath id="cd"><rect x="300" y="14" width="70" height="126" rx="22"/></clipPath>
  <clipPath id="cb"><rect x="300" y="186" width="70" height="96" rx="22"/></clipPath>
@@ -281,7 +290,7 @@ const SVG_M = (ph) => `
 <path class="flow" id="f_bufr" d="M300 256H262V170" opacity=".6"/>
 <path class="flow" id="f_ret" d="M262 170H212" opacity=".6"/>
 <g class="h" data-k="ppump">${pump(246, 92, 'pp')}<text x="246" y="66" text-anchor="middle" class="l" style="font-size:10px">Produzione</text><text x="246" y="78" text-anchor="middle" class="vm" style="font-size:11px" id="v_ppump">–</text></g>
-<g><circle cx="276" cy="92" r="9" fill="#2c2c2e" stroke="#48484a" stroke-width="1.5"/>
+<g><circle cx="276" cy="92" r="9" style="fill:var(--g2);stroke:var(--g4)" stroke-width="1.5"/>
  <path id="v3dn" d="M276 92L271 84H281Z" fill="#636366"/><path id="v3up" d="M276 92L271 100H281Z" fill="#636366"/></g>
 <text x="232" y="34" class="l" style="font-size:10.5px" id="t_htr">HTR</text>
 <!-- radiante: mandata dall'accumulo e ritorno all'accumulo -->
@@ -307,7 +316,7 @@ const SVG_M = (ph) => `
 </g>
 <!-- ACS (in alto, 265 l) -->
 <g class="h" data-k="dhw">
- <rect x="300" y="14" width="70" height="126" rx="22" fill="#2c2c2e"/>
+ <rect x="300" y="14" width="70" height="126" rx="22" style="fill:var(--g2)"/>
  <rect id="dl" x="300" y="14" width="70" height="126" clip-path="url(#cd)" fill="#48484a" opacity=".9" style="transition:fill 1s"/>
  <rect x="300" y="14" width="70" height="126" rx="22" fill="url(#gl)"/>
  ${coil(300, 70, 40, 118)}
@@ -317,7 +326,7 @@ const SVG_M = (ph) => `
 </g>
 <!-- accumulo (in basso, 200 l) -->
 <g class="h" data-k="bufh" id="g_buf">
- <rect x="300" y="186" width="70" height="96" rx="22" fill="#2c2c2e"/>
+ <rect x="300" y="186" width="70" height="96" rx="22" style="fill:var(--g2)"/>
  <rect id="bl" x="300" y="186" width="70" height="96" clip-path="url(#cb)" fill="#48484a" opacity=".9" style="transition:fill 1s"/>
  <rect x="300" y="186" width="70" height="96" rx="22" fill="url(#gl)"/>
  <text x="335" y="240" text-anchor="middle" class="vs" style="font-size:15px" id="v_buf">–</text>
@@ -326,13 +335,13 @@ const SVG_M = (ph) => `
 </g>
 <!-- radiante -->
 <g class="h" data-k="sg2">
- <rect x="236" y="330" width="144" height="196" rx="22" fill="#2c2c2e"/>
+ <rect x="236" y="330" width="144" height="196" rx="22" style="fill:var(--g2)"/>
  <text x="308" y="358" text-anchor="middle" class="l" style="font-size:12px">Radiante</text>
  <text x="308" y="396" text-anchor="middle" class="v" id="v_sg2">–</text>
  <text x="308" y="424" text-anchor="middle" class="l" style="font-size:11.5px" id="v_sg2sp">–</text>
  <text x="308" y="446" text-anchor="middle" class="l" style="font-size:11.5px" id="v_valve">–</text>
- <path id="floor" d="M280 484q7-11 14 0t14 0t14 0t14 0" fill="none" stroke="#48484a" stroke-width="2.5" stroke-linecap="round"/>
- <path d="M276 500h64" stroke="#48484a" stroke-width="2" stroke-linecap="round"/>
+ <path id="floor" d="M280 484q7-11 14 0t14 0t14 0t14 0" fill="none" style="stroke:var(--g4)" stroke-width="2.5" stroke-linecap="round"/>
+ <path d="M276 500h64" style="stroke:var(--g4)" stroke-width="2" stroke-linecap="round"/>
 </g>
 <!-- sonde: mandata a sinistra con la pompa subito sotto la PDC, ritorno a destra, sonde lunghe -->
 <rect x="0" y="532" width="400" height="128" fill="url(#ea)"/>
@@ -395,7 +404,7 @@ class EcoforestPdcCard extends HTMLElement {
         <div data-m="dhw" style="--c:#cf5c54;--t:#fff"><i></i>ACS</div>
         <div data-m="heat" style="--c:#eaa59d"><i></i>Riscaldamento</div>
         <div data-m="cool" style="--c:#a9c8ec"><i></i>Raffrescamento</div>
-        <div data-m="off" style="--c:#e5e5ea"><i></i><span id="offl">Ferma</span></div></div>
+        <div data-m="off" style="--c:var(--offc);--t:var(--offt)"><i></i><span id="offl">Ferma</span></div></div>
       ${this._c.demo ? `<div class="demo" id="demo">Prova: ${[['', 'Dati reali'], ...Object.entries(DEMO).map(([k, v]) => [k, v.label])].map(([k, l]) => `<button data-d="${k}" class="${k ? '' : 'on'}">${l}</button>`).join('')}</div>` : ''}
       <div class="alarm" id="alarm" data-k="alarm">La pompa di calore segnala un allarme. Controlla il monitor.</div>
       <div class="panel" id="panel">${SVG(this._ph())}</div>
@@ -417,7 +426,7 @@ class EcoforestPdcCard extends HTMLElement {
     });
     const dm = $('demo');
     if (dm) dm.addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return;
-      this._demo = b.dataset.d || null; dm.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); this.hass = this._hass; });
+      this._demo = b.dataset.d || null; this._force = true; dm.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); this.hass = this._hass; });
     $('rng').addEventListener('click', e => { const d = e.target.closest('[data-h]'); if (d) { this._hours = +d.dataset.h; this._load(true); } });
     $('prev').onclick = () => { this._end = new Date((this._end || new Date()) - this._hours * 3600e3); this._load(true); };
     $('next').onclick = () => { const n = new Date(+(this._end || new Date()) + this._hours * 3600e3); this._end = n >= new Date() ? null : n; this._load(true); };
@@ -443,7 +452,7 @@ class EcoforestPdcCard extends HTMLElement {
     const card = this._r.querySelector('ha-card'), m = card.clientWidth > 0 && card.clientWidth < 620;
     card.classList.toggle('mob', m);
     if (m === this._mob) return;
-    this._mob = m; this._r.getElementById('panel').innerHTML = m ? SVG_M(this._ph()) : SVG(this._ph());
+    this._mob = m; this._r.getElementById('panel').innerHTML = m ? SVG_M(this._ph()) : SVG(this._ph()); this._force = true;
     if (this._hass) this.hass = this._hass;
   }
 
@@ -491,7 +500,7 @@ class EcoforestPdcCard extends HTMLElement {
     const x = t => L + (t - h.t0) / (h.t1 - h.t0) * (W - L - R), y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
     let g = '';
     for (let i = 0; i <= 3; i++) { const v = lo + (hi - lo) * i / 3, yy = y(v);
-      g += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="#2c2c2e" stroke-width=".8"/><text x="${L - 5}" y="${yy + 3}" text-anchor="end">${unit === 'W' && v >= 1000 ? num(v / 1000, 1) + 'k' : Math.round(v)}</text>`; }
+      g += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" style="stroke:var(--g2)" stroke-width=".8"/><text x="${L - 5}" y="${yy + 3}" text-anchor="end">${unit === 'W' && v >= 1000 ? num(v / 1000, 1) + 'k' : Math.round(v)}</text>`; }
     const long = h.t1 - h.t0 > 30 * 3600e3;
     for (let i = 0; i <= 4; i++) { const t = h.t0 + (h.t1 - h.t0) * i / 4, d = new Date(t);
       const lab = long ? d.toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric' }) + ' ' + two(d.getHours()) + 'h' : two(d.getHours()) + ':' + two(d.getMinutes());
@@ -535,7 +544,7 @@ class EcoforestPdcCard extends HTMLElement {
       if (unit === 'W') g += `<path d="${d}V${y(0)}H${Math.max(L, x(pts[0][0]))}Z" fill="${col}" opacity=".14"/>`;
       g += `<path d="${d}" fill="none" stroke="${col}" stroke-width="1.6" stroke-linejoin="round"/>`;
     }
-    g += `<g id="${id}_cur" style="display:none"><line y1="${T}" y2="${H - B}" stroke="#f5f5f7" stroke-width=".8" opacity=".6"/>${series.map((s, i) => `<circle r="3.4" fill="${cols[i]}" stroke="#1c1c1e" stroke-width="1.5"/>`).join('')}</g>`;
+    g += `<g id="${id}_cur" style="display:none"><line y1="${T}" y2="${H - B}" style="stroke:var(--tx)" stroke-width=".8" opacity=".5"/>${series.map((s, i) => `<circle r="3.4" fill="${cols[i]}" style="stroke:var(--g1)" stroke-width="1.5"/>`).join('')}</g>`;
     svg.innerHTML = g;
     this._sc = Object.assign(this._sc || {}, { [id]: { x, y, L, W, R, series, cols, unit } });
   }
@@ -574,6 +583,11 @@ class EcoforestPdcCard extends HTMLElement {
     if (!this._c) return;
     const first = !this._built;
     if (first) { this._build(); this._req = 0; }
+    const dark = this._c.theme === 'dark' || (this._c.theme !== 'light' && (h.themes ? h.themes.darkMode !== false : true));
+    this._light = !dark; this._r.querySelector('ha-card').classList.toggle('light', !dark);
+    const sig = (dark ? 'd' : 'l') + (this._demo || '') + Object.keys(K).map(k => { const e = this._s(k); return e ? e.state : ''; }).join('|') + (this._c.htr_entity && h.states[this._c.htr_entity] ? h.states[this._c.htr_entity].state : '');
+    if (!first && sig === this._sig && !this._force) { this._load(false); return; }
+    this._sig = sig; this._force = false;
     const $ = id => this._r.getElementById(id);
     const T = (id, t) => { const e = $(id); if (e && e.textContent !== t) e.textContent = t; };
     const on = (id, b) => { const e = $(id); if (e) e.classList.toggle('on', !!b); };
@@ -638,10 +652,11 @@ class EcoforestPdcCard extends HTMLElement {
     // accumulo
     const bk = summer ? 'bufc' : 'bufh', bsk = summer ? 'bufspc' : 'bufsph';
     $('g_buf').dataset.k = bk;
-    T('v_buf', this._f(bk, 1, '°'));  T('v_bufsp', 'Setpoint ' + this._f(bsk, 1, '°'));
+    const tk = c => this._light ? ink(c) : '#fff';
+    T('v_buf', this._f(bk, 1, '°')); $('v_buf').style.fill = tk(tcol(this._n(bk)));  T('v_bufsp', 'Setpoint ' + this._f(bsk, 1, '°'));
     $('bl').setAttribute('fill', tcol(this._n(bk)));
     // ACS
-    T('v_dhw', this._f('dhw', 1, '°'));  T('v_dhwsp', 'Setpoint ' + this._f('dhwsp', 1, '°'));
+    T('v_dhw', this._f('dhw', 1, '°')); $('v_dhw').style.fill = tk(tcol(this._n('dhw')));  T('v_dhwsp', 'Setpoint ' + this._f('dhwsp', 1, '°'));
     $('dl').setAttribute('fill', tcol(this._n('dhw')));
     // SG2
     const valve = this._n('valve') || 0;
@@ -650,7 +665,7 @@ class EcoforestPdcCard extends HTMLElement {
     T('v_valve', 'Miscelatrice ' + this._f('valve', 0, ' %'));
     $('f_sg2').setAttribute('stroke', tcol(this._n('sg2'))); on('f_sg2', true);
     $('f_sg2r').setAttribute('stroke', tcol(this._n('sg2'))); on('f_sg2r', true);
-    $('floor').setAttribute('stroke', tcol(this._n('sg2')));
+    $('floor').style.stroke = tcol(this._n('sg2'));
 
     // riepiloghi
     const kwh = k => { const v = this._n(k); return v == null ? '–' : `${num(v, 0)}<span>kWh</span>`; };
