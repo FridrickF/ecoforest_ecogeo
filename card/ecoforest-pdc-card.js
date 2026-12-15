@@ -10,7 +10,7 @@
    demo: true                                 (facoltativo: tasti per simulare le modalità)
    theme: auto | dark | light                 (facoltativo: di default segue il tema di Home Assistant) */
 (() => {
-const VERSION = '0.18.0';
+const VERSION = '0.18.1';
 const K = {
   mode: 'modalita_di_lavoro', season: 'modo_stagionale', alarm: 'stato_allarme',
   pin: 'potenza_elettrica_assorbita', pout: 'potenza_utile_resa', cop: 'cop', eer: 'eer',
@@ -763,6 +763,7 @@ ha-card{display:block;background:var(--bg);color:var(--tx);border:none;border-ra
 @media (max-width:640px){.cols{column-count:1}ha-card{padding:18px 12px}.hd h2{font-size:26px}.sp{width:44px}.row{gap:10px;padding:0 12px}.row:not(.first)::before{left:52px}}
 `;
 const TINT = { power: C.yellow, heat: C.red, cool: C.blue, pump: '#7fa3d9', pressure: '#8e8e93', ground: C.ground, info: '#8e8e93', alarm: '#d6837c', mode: C.purple, energy: C.green, valve: '#86c4cf', clock: '#a3a3a8' };
+const lum = c => { let m = /rgb\((\d+),\s*(\d+),\s*(\d+)\)/.exec(c), r, g, b; if (m) [r, g, b] = m.slice(1).map(Number); else if (/^#[0-9a-f]{6}$/i.test(c)) [r, g, b] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)); else return 0; return .299 * r + .587 * g + .114 * b; };
 class EcoforestPdcList extends HTMLElement {
   setConfig(c) { this._c = Object.assign({ title: 'Dettagli', subtitle: 'Ecoforest ecoGEO 1-9 HTR', columns: 3, sections: [] }, c); this._built = false; if (this._hass) this.hass = this._hass; }
   getCardSize() { return 12; }
@@ -821,7 +822,7 @@ class EcoforestPdcList extends HTMLElement {
         (s.rows || []).forEach((w, j) => {
           const el = this._r.querySelector(`[data-r="${i}.${j}"]`), sh = this._show(w); el.style.display = sh ? '' : 'none'; if (!sh) return; any = true;
           el.querySelector('.vl').textContent = this._fmt(w);
-          el.querySelector('.ic').style.background = this._tint(w);
+          const tn = this._tint(w), ic = el.querySelector('.ic'); ic.style.background = tn; ic.style.color = lum(tn) > 175 ? 'rgba(0,0,0,.62)' : '#fff';
         });
         this._r.querySelector(`[data-s="${i}"]`).style.display = any ? '' : 'none';
       });
