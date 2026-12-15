@@ -10,7 +10,7 @@
    demo: true                                 (facoltativo: tasti per simulare le modalità)
    theme: auto | dark | light                 (facoltativo: di default segue il tema di Home Assistant) */
 (() => {
-const VERSION = '0.16.2';
+const VERSION = '0.16.3';
 const K = {
   mode: 'modalita_di_lavoro', season: 'modo_stagionale', alarm: 'stato_allarme',
   pin: 'potenza_elettrica_assorbita', pout: 'potenza_utile_resa', cop: 'cop', eer: 'eer',
@@ -309,9 +309,9 @@ const SVG_M = (ph) => `
 <g class="h" data-k="pin">${ph ? `
  <rect x="20" y="14" width="210" height="300" fill="transparent"/>
  ${photoImg(ph, 36, 14, 178, 300)}
- <rect x="57.4" y="54" width="76" height="254" rx="16" fill="rgba(44,44,46,.55)" stroke="rgba(255,255,255,.1)"/>
- ${ring(95.4, 90, 24, 4, 19, 18, 'm')}
- ${stack(95.4, [[132, 'gl', 9, '', 'Compressore'], [145, 'gv', 12, 'v_cmp'], [157, 'gl', 9, 'v_rpmn'], [178, 'gl', 9, '', 'Assorbita'], [191, 'gv', 12, 'v_pin'], [211, 'gl', 9, '', 'Resa'], [224, 'gv', 12, 'v_pout'], [245, 'gl', 9, '', 'Produzione'], [258, 'gv', 12, 'v_pv'], [279, 'gl', 9, '', 'Ritorno'], [292, 'gv', 12, 'v_rv']])}` : `
+ <rect x="57.4" y="61" width="76" height="249" rx="16" fill="rgba(44,44,46,.55)" stroke="rgba(255,255,255,.1)"/>
+ ${ring(95.4, 96, 24, 4, 19, 18, 'm')}
+ ${stack(95.4, [[137, 'gl', 9, '', 'Compressore'], [150, 'gv', 12, 'v_cmp'], [162, 'gl', 9, 'v_rpmn'], [183, 'gl', 9, '', 'Assorbita'], [196, 'gv', 12, 'v_pin'], [216, 'gl', 9, '', 'Resa'], [229, 'gv', 12, 'v_pout'], [250, 'gl', 9, '', 'Produzione'], [263, 'gv', 12, 'v_pv'], [284, 'gl', 9, '', 'Ritorno'], [297, 'gv', 12, 'v_rv']])}` : `
  <rect x="20" y="20" width="210" height="282" rx="28" fill="url(#hp)"/>
  <rect x="20" y="20" width="210" height="282" rx="28" fill="url(#gl)"/>
  <text x="125" y="46" text-anchor="middle" class="l" style="font-size:12px" id="v_name">ecoGEO</text>
@@ -352,10 +352,10 @@ const SVG_M = (ph) => `
 </g>
 <!-- sonde: mandata a sinistra con la pompa subito sotto la PDC, ritorno a destra, sonde lunghe -->
 <rect x="0" y="532" width="400" height="128" fill="url(#ea)"/>
-<path class="pipe" d="M40 314V556H150V642a11 11 0 0 0 22 0V540H70V314"/>
+<path class="pipe" d="M40 318V556H150V642a11 11 0 0 0 22 0V540H70V318"/>
 <path class="pipe" d="M90 556V642a11 11 0 0 0 22 0V540"/>
 <g id="gflows">
- <path class="flow" d="M40 314V556H150V642a11 11 0 0 0 22 0V540H70V314"/>
+ <path class="flow" d="M40 318V556H150V642a11 11 0 0 0 22 0V540H70V318"/>
  <path class="flow" d="M90 556V642a11 11 0 0 0 22 0V540"/>
 </g>
 <g class="h" data-k="gpump">${pump(40, 344, 'gp', 90)}<text x="86" y="341" class="l" style="font-size:10.5px">Captazione</text><text x="86" y="355" class="vm" style="font-size:11.5px" id="v_gpump">–</text></g>
