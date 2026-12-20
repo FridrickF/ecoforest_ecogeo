@@ -10,7 +10,7 @@
    demo: true                                 (facoltativo: tasti per simulare le modalità)
    theme: auto | dark | light                 (facoltativo: di default segue il tema di Home Assistant) */
 (() => {
-const VERSION = '0.18.1';
+const VERSION = '0.18.2';
 const K = {
   mode: 'modalita_di_lavoro', season: 'modo_stagionale', alarm: 'stato_allarme',
   pin: 'potenza_elettrica_assorbita', pout: 'potenza_utile_resa', cop: 'cop', eer: 'eer',
@@ -402,7 +402,7 @@ class EcoforestPdcCard extends HTMLElement {
   getCardSize() { return 14; }
   getGridOptions() { return { columns: 12, min_columns: 6 }; }
   connectedCallback() { this._tm = setInterval(() => { if (!this._end) this._load(true); }, 300000); }
-  disconnectedCallback() { clearInterval(this._tm); if (this._esc) window.removeEventListener('keydown', this._esc); if (this._close) this._close(); }
+  disconnectedCallback() { clearInterval(this._tm); if (this._tapOut) { window.removeEventListener('pointerdown', this._tapOut, true); this._tapOut = null; } if (this._esc) window.removeEventListener('keydown', this._esc); if (this._close) this._close(); }
 
   _ph() { return this._c.image || null; }
   _id(k) { return this._c.prefix + K[k]; }
@@ -464,7 +464,12 @@ class EcoforestPdcCard extends HTMLElement {
       const svg = $(id);
       const mv = e => { const b = svg.getBoundingClientRect(), sc = this._sc && this._sc[id]; this._cursor((e.clientX - b.left) / b.width * (sc ? sc.W : 400), id); };
       svg.addEventListener('pointermove', mv); svg.addEventListener('pointerdown', mv);
-      svg.addEventListener('pointerleave', () => this._cursor(null));
+      // with a mouse the values follow the pointer; with a finger a tap pins them until you tap elsewhere
+      svg.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') this._cursor(null); });
+    }
+    if (!this._tapOut) {
+      this._tapOut = e => { if (!e.composedPath().some(n => n && n.tagName === 'svg' && (n.id === 'c_pw' || n.id === 'c_tp'))) this._cursor(null); };
+      window.addEventListener('pointerdown', this._tapOut, true);
     }
     const close = () => { window.removeEventListener('keydown', this._esc); if (!this._big) return; r.querySelector('.cc.big').classList.remove('big'); $('scrim').classList.remove('on'); this._big = null; this._cursor(null); this._charts(); };
     this._close = close;
