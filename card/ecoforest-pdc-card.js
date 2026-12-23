@@ -10,7 +10,7 @@
    demo: true                                 (facoltativo: tasti per simulare le modalità)
    theme: auto | dark | light                 (facoltativo: di default segue il tema di Home Assistant) */
 (() => {
-const VERSION = '0.18.2';
+const VERSION = '0.18.3';
 const K = {
   mode: 'modalita_di_lavoro', season: 'modo_stagionale', alarm: 'stato_allarme',
   pin: 'potenza_elettrica_assorbita', pout: 'potenza_utile_resa', cop: 'cop', eer: 'eer',
@@ -205,14 +205,29 @@ const SVG = (ph) => `
  <text x="150" y="84" class="v" id="v_gsup">–</text><text x="150" y="102" class="l">al terreno</text>
  <text x="28" y="134" class="l" id="v_gmeta">–</text>
 </g>
-<path class="pipe" d="M352 220H84V408a14 14 0 0 0 28 0V250"/>
+<path class="pipe" d="M366 220H84V408a14 14 0 0 0 28 0V250"/>
 <path class="pipe" d="M204 220V408a14 14 0 0 0 28 0V250"/>
-<path class="pipe" d="M112 250H352"/>
+<path class="pipe" d="M112 250H366"/>
 <g id="gflows">
- <path class="flow" d="M352 220H84V408a14 14 0 0 0 28 0V250H352"/>
+ <path class="flow" d="M366 220H84V408a14 14 0 0 0 28 0V250H366"/>
  <path class="flow" d="M204 220V408a14 14 0 0 0 28 0V250"/>
 </g>
 <g class="h" data-k="gpump">${pump(300, 220, 'gp', 180)}<text x="300" y="182" text-anchor="middle" class="l">Captazione</text><text x="300" y="199" text-anchor="middle" class="vm" id="v_gpump">–</text></g>
+
+<!-- tubi di produzione: disegnati prima, così entrano sotto la macchina -->
+<path class="pipe" d="M588 76H742" opacity=".8"/>
+<path class="pipe" d="M588 140H700"/>
+<path class="pipe" d="M700 140V76"/>
+<path class="pipe" d="M700 140V294H742"/>
+<path class="pipe" d="M742 174H672V204H588" opacity=".55"/>
+<path class="pipe" d="M742 360H672V204" opacity=".55"/>
+<path class="flow" id="f_htr" d="M588 76H742"/>
+<path class="flow" id="f_main" d="M588 140H700"/>
+<path class="flow" id="f_dhw" d="M700 140V76H742"/>
+<path class="flow" id="f_buf" d="M700 140V294H742"/>
+<path class="flow" id="f_dhwr" d="M742 174H672V204" opacity=".6"/>
+<path class="flow" id="f_bufr" d="M742 360H672V204" opacity=".6"/>
+<path class="flow" id="f_ret" d="M672 204H588" opacity=".6"/>
 
 <!-- pompa di calore -->
 <g class="h" data-k="pin">${ph ? `
@@ -232,19 +247,6 @@ const SVG = (ph) => `
 </g>
 
 <!-- produzione: HTR in alto, mandata al centro, ritorni in basso -->
-<path class="pipe" d="M602 76H742" opacity=".8"/>
-<path class="pipe" d="M602 140H700"/>
-<path class="pipe" d="M700 140V76"/>
-<path class="pipe" d="M700 140V294H742"/>
-<path class="pipe" d="M742 174H672V204H602" opacity=".55"/>
-<path class="pipe" d="M742 360H672V204" opacity=".55"/>
-<path class="flow" id="f_htr" d="M602 76H742"/>
-<path class="flow" id="f_main" d="M602 140H700"/>
-<path class="flow" id="f_dhw" d="M700 140V76H742"/>
-<path class="flow" id="f_buf" d="M700 140V294H742"/>
-<path class="flow" id="f_dhwr" d="M742 174H672V204" opacity=".6"/>
-<path class="flow" id="f_bufr" d="M742 360H672V204" opacity=".6"/>
-<path class="flow" id="f_ret" d="M672 204H602" opacity=".6"/>
 <g class="h" data-k="ppump">${pump(626, 140, 'pp')}<text x="632" y="104" text-anchor="middle" class="l">Produzione</text><text x="632" y="121" text-anchor="middle" class="vm" id="v_ppump">–</text></g>
 <g>
  <circle cx="700" cy="140" r="11" style="fill:var(--g2);stroke:var(--g4)" stroke-width="1.5"/>
