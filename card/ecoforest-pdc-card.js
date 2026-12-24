@@ -10,7 +10,7 @@
    demo: true                                 (facoltativo: tasti per simulare le modalità)
    theme: auto | dark | light                 (facoltativo: di default segue il tema di Home Assistant) */
 (() => {
-const VERSION = '0.18.3';
+const VERSION = '0.18.4';
 const K = {
   mode: 'modalita_di_lavoro', season: 'modo_stagionale', alarm: 'stato_allarme',
   pin: 'potenza_elettrica_assorbita', pout: 'potenza_utile_resa', cop: 'cop', eer: 'eer',
@@ -690,7 +690,8 @@ class EcoforestPdcCard extends HTMLElement {
     const ppv = this._n('ppump') || 0;
     T('v_ppump', num(ppv, 0) + ' %');
     $('pp').querySelector('.pumptri').setAttribute('fill', ppv > 0 ? cProd : '#636366');
-    const toBuf = running && (heat || cooling), toDhw = running && dhw;
+    // l'acqua gira quando gira la pompa, anche a compressore fermo (30 % verso l'accumulo tra un ciclo e l'altro)
+    const flowing = ppv > 0 || (running && (heat || cooling || dhw)), toDhw = flowing && dhw, toBuf = flowing && !dhw;
     ['f_main', 'f_buf', 'f_dhw'].forEach(i => $(i).setAttribute('stroke', cProd)); ['f_bufr', 'f_dhwr', 'f_ret'].forEach(i => $(i).setAttribute('stroke', cRet));
     $('f_htr').setAttribute('stroke', tcol(Math.max(this._n('dhw') ?? 0, this._n('prod') ?? 0)));
     on('f_main', toBuf || toDhw); on('f_buf', toBuf); on('f_bufr', toBuf); on('f_dhw', toDhw); on('f_dhwr', toDhw || htr); on('f_ret', toBuf || toDhw || htr);
